@@ -2,17 +2,21 @@ import {describe,it,expect,vi} from 'vitest';
 import {render,screen,fireEvent,within} from '@testing-library/react';
 import {App} from '../src/App';
 import {data} from './fixture';
+import {eligibleAlbums} from '../src/domain/engine';
+import {PAGE_SIZE} from '../src/domain/exploration';
+const albumCount=(country?:string)=>eligibleAlbums(data.catalog,country?{countries:[country]}:{}).length+' álbumes';
+const secondPage='Página 2 de '+Math.ceil(data.catalog.albums.length/PAGE_SIZE);
 const count=(text:string)=>expect(screen.getByRole('status')).toHaveTextContent(text);
 function filter(name:RegExp,value:RegExp){fireEvent.click(screen.getByRole('button',{name}));const dlg=screen.getByRole('dialog');fireEvent.click(within(dlg).getByRole('checkbox',{name:value}));fireEvent.click(within(dlg).getByRole('button',{name:'Ver resultados'}));}
 describe('Interfaz React',()=>{
  it('permite seleccionar Chile en el mapa y limpiar',()=>{
-  render(<App initialData={data}/>);count('226 álbumes');
-  const chile=screen.getByRole('button',{name:'Chile'});fireEvent.click(chile);count('56 álbumes');expect(chile).toHaveAttribute('aria-pressed','true');
+  render(<App initialData={data}/>);count(albumCount());
+  const chile=screen.getByRole('button',{name:'Chile'});fireEvent.click(chile);count(albumCount('CL'));expect(chile).toHaveAttribute('aria-pressed','true');
   expect(location.search).toContain('pais=CL');
-  fireEvent.click(screen.getByRole('button',{name:'Quitar Chile'}));count('226 álbumes');
+  fireEvent.click(screen.getByRole('button',{name:'Quitar Chile'}));count(albumCount());
  });
  it('combina países e instrumental; cambia a artistas y abre la ficha',()=>{
-  render(<App initialData={data}/>);filter(/País de origen/,/Brasil/);count('38 álbumes');
+  render(<App initialData={data}/>);filter(/País de origen/,/Brasil/);count(albumCount('BR'));
   filter(/Idioma \/ instrumental/,/Exclusivamente instrumental/);count('3 álbumes');
   fireEvent.click(screen.getByRole('button',{name:'Artistas'}));count('1 artista');
   fireEvent.click(screen.getByRole('button',{name:'Baden Powell'}));
@@ -22,7 +26,7 @@ describe('Interfaz React',()=>{
  it('muestra vacío y deshabilita azar filtrado',()=>{
   render(<App initialData={data}/>);filter(/País de origen/,/Antártida/);count('0 álbumes');expect(screen.getByText('No encontramos coincidencias')).toBeVisible();
   expect(screen.getByRole('button',{name:/Azar con filtros/})).toBeDisabled();
-  fireEvent.click(screen.getByRole('button',{name:'Restablecer filtros'}));count('226 álbumes');
+  fireEvent.click(screen.getByRole('button',{name:'Restablecer filtros'}));count(albumCount());
  });
  it('navega una ficha de álbum a artista y atrás',()=>{
   render(<App initialData={data}/>);const card=document.querySelector<HTMLButtonElement>('#results .album-card')!;fireEvent.click(card);
@@ -34,13 +38,13 @@ describe('Interfaz React',()=>{
  });
  it('mantiene orden y página al cambiar solo hash; abre azar global',()=>{
   render(<App initialData={data}/>);fireEvent.click(screen.getByRole('button',{name:'Página siguiente'}));
-  expect(screen.getByText('Página 2 de 13')).toBeVisible();
+  expect(screen.getByText(secondPage)).toBeVisible();
   history.pushState(null,'','#explorar');fireEvent(window,new PopStateEvent('popstate'));
-  expect(screen.getByText('Página 2 de 13')).toBeVisible();
+  expect(screen.getByText(secondPage)).toBeVisible();
   fireEvent.click(screen.getByRole('button',{name:/Sorpréndeme/}));expect(screen.getByRole('dialog')).toBeVisible();
  });
  it('restaura consulta de URL',()=>{
-  history.replaceState(null,'','/?pais=CL');render(<App initialData={data}/>);count('56 álbumes');expect(screen.getByRole('button',{name:'Quitar Chile'})).toBeVisible();
+  history.replaceState(null,'','/?pais=CL');render(<App initialData={data}/>);count(albumCount('CL'));expect(screen.getByRole('button',{name:'Quitar Chile'})).toBeVisible();
  });
  it('propaga un error de carga y permite reintentar',async()=>{
   const stub=vi.spyOn(globalThis,'fetch').mockResolvedValue({ok:false,status:503} as Response);

@@ -6,11 +6,20 @@ import {coverRefs,validateCatalog} from '../src/data/catalog';
 const c=data.catalog;
 describe('Catálogo real y reglas de descubrimiento',()=>{
  it('conserva la cobertura auditada',()=>{
-  expect(coverage(c)).toMatchObject({albums:226,artists:54,albumCountry:217,genres:172,language:9,instrumentalConfirmed:5,exactAlbumLinks:2});
+  const stats=coverage(c); const minimum={albums:226,artists:54,albumCountry:217,genres:172,language:9,instrumentalConfirmed:5,exactAlbumLinks:2};
+  for(const key of Object.keys(minimum) as (keyof typeof minimum)[])expect(stats[key]).toBeGreaterThanOrEqual(minimum[key]);
  });
  it('Chile contiene solo artistas chilenos confirmados',()=>{
   const rows=eligibleAlbums(c,{countries:['CL']});
-  expect(rows).toHaveLength(56);for(const row of rows)expect(countriesOf(row,model.artists)).toEqual(['CL']);
+  expect(rows.length).toBeGreaterThanOrEqual(56);for(const row of rows)expect(countriesOf(row,model.artists)).toEqual(['CL']);
+ });
+ it('los álbumes nuevos tienen origen estricto y edición oficial documentada',()=>{
+  for(const a of c.albums.filter(a=>a.acquisition)){
+   expect(a.acquisition?.officialReleaseSource).toMatch(/^https:\/\/musicbrainz.org\/release\//);
+   const cs=countriesOf(a,model.artists)!;expect(cs).toHaveLength(1);
+   expect(eligibleAlbums(c,{countries:cs}).some(v=>v.id===a.id)).toBe(true);
+   expect(eligibleAlbums(c,{countries:[cs[0]==='CL'?'BR':'CL']}).some(v=>v.id===a.id)).toBe(false);
+  }
  });
  it('combina Brasil e instrumental sin inferencias',()=>{
   const rows=eligibleAlbums(c,{countries:['BR'],languages:['instrumental']});

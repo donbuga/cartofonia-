@@ -18,8 +18,8 @@ export function retryAfter(value,now){
  return Number.isFinite(ms)?Math.max(now,ms):null;
 }
 export class MusicBrainzClient{
- constructor({fetcher=fetch,now=Date.now,sleep=delay,random=Math.random,budgetMs=12*60*1000,maxRequests=250,intervalMs=2000}={}){
-  Object.assign(this,{fetcher,now,sleep,random,deadline:now()+budgetMs,maxRequests,intervalMs:Math.max(1000,intervalMs),requests:0,errors:0,consecutive:0,recent:[],nextAllowed:0,stopReason:null,blocked:false,retryAt:null});
+ constructor({fetcher=fetch,now=Date.now,sleep=delay,random=Math.random,budgetMs=12*60*1000,maxRequests=250,intervalMs=2000,baseUrl='https://musicbrainz.org/ws/2/',providerName='MusicBrainz'}={}){
+  Object.assign(this,{fetcher,now,sleep,random,baseUrl,providerName,deadline:now()+budgetMs,maxRequests,intervalMs:Math.max(1000,intervalMs),requests:0,errors:0,consecutive:0,recent:[],nextAllowed:0,stopReason:null,blocked:false,retryAt:null});
  }
  record(success,err=null){
   this.recent.push(success);if(this.recent.length>20)this.recent.shift();
@@ -27,21 +27,21 @@ export class MusicBrainzClient{
   this.errors++;this.consecutive++;
   const now=this.now(),pause=Math.min(120000,4000*2**Math.min(this.consecutive-1,5))+Math.floor(this.random()*1000);
   this.nextAllowed=Math.max(this.nextAllowed,now+pause,err?.retryAt??0);
-  if(err?.status===403){this.blocked=true;this.stopReason='MusicBrainz denegó el acceso (403). Se requiere revisión antes de reanudar.';return;}
-  if(this.consecutive>=4||(this.recent.length>=20&&this.recent.filter(x=>!x).length/this.recent.length>=0.2)){this.stopReason='Circuito abierto: exceso de errores de MusicBrainz.';this.retryAt=Math.max(now+6*HOUR,err?.retryAt??0);}
-  else if(err?.retryAt&&err.retryAt>=this.deadline){this.stopReason='MusicBrainz solicitó una espera mayor al presupuesto.';this.retryAt=err.retryAt;}
+  if(err?.status===403){this.blocked=true;this.stopReason=this.providerName+' denegó el acceso (403). Se requiere revisión antes de reanudar.';return;}
+  if(this.consecutive>=4||(this.recent.length>=20&&this.recent.filter(x=>!x).length/this.recent.length>=0.2)){this.stopReason='Circuito abierto: exceso de errores de '+this.providerName+'.';this.retryAt=Math.max(now+6*HOUR,err?.retryAt??0);}
+  else if(err?.retryAt&&err.retryAt>=this.deadline){this.stopReason=this.providerName+' solicitó una espera mayor al presupuesto.';this.retryAt=err.retryAt;}
  }
- async request(path,valid=()=>true){
+ async request(path,valid=()=>true,options={}){
   if(this.stopReason)throw new StopError(this.stopReason);
   if(this.requests>=this.maxRequests||this.now()>=this.deadline||this.nextAllowed>=this.deadline)throw new StopError('Presupuesto del lote agotado.');
   await this.sleep(Math.max(0,this.nextAllowed-this.now()));
   const remaining=this.deadline-this.now();if(remaining<=0)throw new StopError('Presupuesto del lote agotado.');
   this.nextAllowed=this.now()+this.intervalMs;this.requests++;
   try{
-   const response=await this.fetcher('https://musicbrainz.org/ws/2/'+path,{headers:{'User-Agent':'Cartofonia/0.6.1 (https://github.com/donbuga/cartofonia-/issues)','Accept':'application/json'},signal:AbortSignal.timeout(Math.max(1,Math.min(18000,remaining)))});
+   const response=await this.fetcher(this.baseUrl+path,{...options,headers:{'User-Agent':'Cartofonia/0.6.2 (https://github.com/donbuga/cartofonia-/issues)','Accept':'application/json',...options.headers},signal:AbortSignal.timeout(Math.max(1,Math.min(18000,remaining)))});
    if(response.status===404){this.record(true);throw new HttpError(404,'Edición no localizada.');}
    if(!response.ok)throw new HttpError(response.status,'HTTP '+response.status,retryAfter(response.headers?.get('retry-after'),this.now()));
-   const value=await response.json();if(!valid(value))throw new HttpError(0,'Respuesta de MusicBrainz incompleta.');this.record(true);return value;
+   const value=await response.json();if(!valid(value))throw new HttpError(0,'Respuesta de '+this.providerName+' incompleta.');this.record(true);return value;
   }catch(error){
    if(error?.status===404)throw error;
    const err=error instanceof HttpError?error:new HttpError(0,'Error de conexión o respuesta inválida.');
@@ -98,7 +98,7 @@ export async function refresh(data,{client=new MusicBrainzClient(),now=Date.now,
  return {added,attempted,requests:client.requests,errors:client.errors,reason};
 }
 
-async function main(){
+export async function main(){
  const [root='.catalog-data/catalog-store',floorPath='data/migration-floor.json']=process.argv.slice(2);
  const resume=process.env.RESUME_PROVIDER==='true';
  const data=await readStore(root),floor=await readJson(floorPath);
@@ -106,10 +106,16 @@ async function main(){
  const before=data.manifest.snapshotId;
  const maxJobs=process.env.CATALOG_MAX_JOBS?Number(process.env.CATALOG_MAX_JOBS):100;
  if(!Number.isInteger(maxJobs)||maxJobs<1||maxJobs>100)throw Error('CATALOG_MAX_JOBS inválido.');
- const result=await refresh(data,{resume,maxJobs,checkpoint:async next=>{assertFloor(next.catalog,next.covers,floor);await writeStore(root,next);}});
+ const checkpoint=async next=>{assertFloor(next.catalog,next.covers,floor);await writeStore(root,next);};
+ const {expandCatalog}=await import('./expand-catalog.mjs');
+ const client=new MusicBrainzClient();
+ const expansion=await expandCatalog(data,{client,resume,maxJobs,checkpoint});
+ // All MusicBrainz calls use the same client, rate limit, circuit and budget.
+ const result=await refresh(data,{client,resume:false,maxJobs:Math.max(1,Math.floor(maxJobs/3)),checkpoint});
  assertFloor(data.catalog,data.covers,floor);
+ if(expansion.editorialAdded||expansion.albumsAdded||result.added)data.catalog.date=new Date().toISOString().slice(0,10);
  const manifest=await writeStore(root,data);
- const report={...result,snapshotId:manifest.snapshotId,coverage:coverage(data.catalog),pending:Object.values(data.queue.jobs).filter(j=>j.status!=='done').length,publicationChanged:before!==manifest.snapshotId};
+ const report={...result,expansion,snapshotId:manifest.snapshotId,coverage:coverage(data.catalog),pending:Object.values(data.queue.jobs).filter(j=>j.status!=='done').length,publicationChanged:before!==manifest.snapshotId};
  console.log(JSON.stringify(report,null,2));
  if(process.env.GITHUB_OUTPUT)await appendFile(process.env.GITHUB_OUTPUT,'snapshot_id='+manifest.snapshotId+'\n'+'data_changed='+report.publicationChanged+'\n');
  if(process.env.GITHUB_STEP_SUMMARY)await appendFile(process.env.GITHUB_STEP_SUMMARY,'### Adquisición de catálogo\n\n'+JSON.stringify(report,null,2).split('\n').map(l=>'    '+l).join('\n')+'\n');

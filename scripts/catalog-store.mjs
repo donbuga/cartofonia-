@@ -60,6 +60,10 @@ export function validateCatalog(c,covers){
   ensure(['complete','partial','unknown'].includes(a.languageCoverage)&&['confirmed','not-instrumental','mixed','unknown'].includes(a.instrumental),'Estado de idioma/instrumental inválido: '+a.id);
   ensure(a.instrumental!=='confirmed'||(a.instrumentalEvidence.length>0&&!a.languages.length),'Instrumental sin prueba: '+a.id);
   ensure(Array.isArray(a.links)&&a.links.every(l=>text(l.platform)&&text(l.kind)&&https(l.url)),'Enlace inválido: '+a.id);
+  if(a.acquisition){
+   const e=a.acquisition;
+   ensure(e.primaryType==='Album'&&strings(e.secondaryTypes)&&MBID.test(e.officialReleaseId)&&e.officialReleaseSource==='https://musicbrainz.org/release/'+e.officialReleaseId&&text(e.verifiedAt),'Adquisición sin edición oficial: '+a.id);
+  }
   validateTrackData(a);
  }
  ensure(covers&&typeof covers==='object'&&!Array.isArray(covers),'Referencias de portada inválidas.');
@@ -80,6 +84,14 @@ export function validateQueue(queue,c){
  ensure(queue?.schemaVersion===1&&queue.provider&&typeof queue.provider.blocked==='boolean'&&when(queue.provider.nextEligibleAt)&&queue.jobs&&typeof queue.jobs==='object'&&!Array.isArray(queue.jobs),'Cola incompatible.');
  ensure(Object.keys(queue.jobs).length===c.albums.length,'Cola no cubre todos los álbumes.');
  for(const a of c.albums){const j=queue.jobs[a.id];ensure(j?.type==='tracklist'&&j.entityId===a.id&&states.has(j.status)&&Number.isInteger(j.attempts)&&j.attempts>=0&&when(j.lastAttemptAt)&&when(j.nextAttemptAt),'Trabajo inválido: '+a.id);ensure((j.status==='done')===Boolean(a.tracks.length),'Cola y lista incoherentes: '+a.id);}
+ if(queue.expansion!==undefined){
+  const e=queue.expansion;
+  ensure(e?.schemaVersion===1&&e.countries&&e.artists&&e.groups&&e.providers,'Cola de expansión incompatible.');
+  for(const p of Object.values(e.providers))ensure(typeof p.blocked==='boolean'&&when(p.nextEligibleAt),'Estado de proveedor inválido.');
+  for(const [code,j] of Object.entries(e.countries))ensure(/^[A-Z]{2}$/.test(code)&&Number.isInteger(j.offset)&&j.offset>=0&&when(j.nextAttemptAt),'Cursor de país inválido.');
+  for(const [id,j] of Object.entries(e.artists))ensure(MBID.test(id)&&j.id===id&&/^[A-Z]{2}$/.test(j.country)&&['identity','discography','done','review'].includes(j.stage)&&Number.isInteger(j.offset)&&j.offset>=0&&when(j.nextAttemptAt),'Trabajo de artista inválido.');
+  for(const [id,j] of Object.entries(e.groups))ensure(MBID.test(id)&&j.id===id&&MBID.test(j.artistId)&&e.artists[j.artistId]&&['pending','done','review'].includes(j.status)&&when(j.nextAttemptAt),'Trabajo de álbum inválido.');
+ }
  return queue;
 }
 
@@ -96,7 +108,10 @@ export function assertFloor(c,covers,floor){
  for(const [id,h] of Object.entries(floor.artists))ensure(artists.has(id)&&hashObject(artists.get(id))===h,'Regresión de artista: '+id);
  for(const [id,h] of Object.entries(floor.albums))ensure(albums.has(id)&&hashObject(albumCore(albums.get(id)))===h,'Regresión de álbum/metadatos: '+id);
  for(const [id,h] of Object.entries(floor.tracks))ensure(albums.has(id)&&hashObject(trackData(albums.get(id)))===h,'Regresión de lista publicada: '+id);
- ensure(hashObject(covers)===floor.covers,'Regresión de portadas.');
+ // The v0.6.1 floor hashes the original cover map. Project onto the
+ // original album IDs so additions for new albums cannot invalidate it.
+ const originalCovers=Object.fromEntries(Object.entries(covers).filter(([id])=>Object.hasOwn(floor.albums,id)));
+ ensure(hashObject(originalCovers)===floor.covers,'Regresión de portadas.');
  ensure(coverage(c).tracklists>=floor.coverage.tracklists&&coverage(c).tracks>=floor.coverage.tracks,'Cobertura inferior a la migración.');
 }
 export function assertNoRegression(old,next){

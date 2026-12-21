@@ -1,0 +1,23 @@
+{
+  "observedAt":"2026-12-21",
+  "records":[
+    {
+      "artistId":"2b64e811-cbcd-45f7-b29d-296444cad4f1","name":"múm","country":"IS","originEvidence":"Grupo islandés formado en 1997; biografía del sello Morr Music.",
+      "originSource":"https://morrmusic.com/artists/mum",
+      "albumId":"d4346597-ab4c-3d5b-a704-7314bf19c462","title":"Yesterday Was Dramatic – Today Is OK","year":1999,
+      "releaseId":"edbf82ce-c1a4-3d72-aea9-dc56970bde71","genres":[],"secondaryTypes":[]
+    },
+    {
+      "artistId":"ff08b3bb-559e-4635-b3f5-f37a212231e4","name":"Meridian Brothers","country":"CO","originEvidence":"Proyecto fundado en Bogotá en 1998; biografía publicada por el propio grupo.",
+      "originSource":"https://www.meridianbrothers.com/meridianBrothers_bio.pdf",
+      "albumId":"7b7c55f7-1316-4598-bdcc-a2a294e943cb","title":"Cumbia siglo XXI","year":2020,
+      "releaseId":"62c9876f-f675-4281-86ae-c2427cef0361","genres":["experimental","cumbia","electronic"],"secondaryTypes":[]
+    },
+    {
+      "artistId":"30331c85-26d4-4daa-9f66-3075cac4c20b","name":"Orchestra Baobab","country":"SN","originEvidence":"Orquesta formada para el Club Baobab de Dakar en 1970; biografía del sello World Circuit.",
+      "originSource":"https://www.worldcircuit.co.uk/artists/orchestra-baobab/",
+      "albumId":"1aae0b4f-9905-42e0-8f12-2832d11cb376","title":"Adduna Jarul Naawo","year":1975,
+      "releaseId":"9d867435-1247-4cc9-b7a0-ddcb15278410","genres":["latin","mbalax"],"secondaryTypes":[],"frontCover":true
+    }
+  ]
+}
