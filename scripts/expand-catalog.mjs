@@ -1,5 +1,5 @@
 import {MBID,assertNoRegression,validateCatalog,validateQueue,initialQueue,sha256,readJson} from './catalog-store.mjs';
-import {MusicBrainzClient,HttpError,StopError} from './refresh-catalog.mjs';
+import {MusicBrainzClient,HttpError,StopError} from './provider-client.mjs';
 import {bestRelease} from './import-tracklists.mjs';
 
 const DAY=86400000, HOUR=3600000, PAGE=24;

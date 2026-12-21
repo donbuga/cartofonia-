@@ -77,3 +77,22 @@ test('MusicBrainz conserva cursor y candidatos ante error; ningún dato confirma
  await expandCatalog(d,h);assert.equal(d.queue.expansion.artists[id].stage,'identity');assert.ok(d.queue.expansion.artists[id].nextAttemptAt);assert.ok(d.queue.provider.nextEligibleAt);
  assertNoRegression(before,d);assert.ok(!d.catalog.artists.some(a=>a.id===id));
 });
+test('CLI completa la expansión offline y guarda el snapshot aun con proveedores pausados',async()=>{
+ const {mkdtemp,rm}=await import('node:fs/promises');
+ const {tmpdir}=await import('node:os');
+ const {join}=await import('node:path');
+ const {spawnSync}=await import('node:child_process');
+ const {writeStore,readStore,writeJson,makeFloor}=await import('../scripts/catalog-store.mjs');
+ const dir=await mkdtemp(join(tmpdir(),'cartofonia-cli-'));
+ try{
+  const d=fresh(),root=join(dir,'store'),floor=join(dir,'floor.json');
+  const paused={blocked:true,nextEligibleAt:null,reason:'Fixture sin acceso de red'};
+  d.queue.provider={...paused};
+  const exp=ensureExpansion(d,{IS:'Q189'});exp.providers.wikidata={...paused};exp.providers.listenbrainz={...paused};
+  await writeStore(root,d);await writeJson(floor,makeFloor(d.catalog,d.covers,{}));
+  const result=spawnSync(process.execPath,['scripts/refresh-catalog.mjs',root,floor],{encoding:'utf8',timeout:15000,env:{...process.env,CATALOG_MAX_JOBS:'12',RESUME_PROVIDER:'false',GITHUB_OUTPUT:'',GITHUB_STEP_SUMMARY:''}});
+  assert.equal(result.status,0,result.stderr);
+  const report=JSON.parse(result.stdout);assert.equal(report.requests,0);assert.equal(report.expansion.requests.wikidata,0);
+  const final=await readStore(root);assertNoRegression(d,final);assert.equal(final.catalog.albums.length,d.catalog.albums.length+report.expansion.editorialAdded);
+ }finally{await rm(dir,{recursive:true,force:true});}
+});
