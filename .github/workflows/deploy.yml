@@ -5,44 +5,46 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
-  # Completar progresivamente las listas pendientes; el catálogo en caché se conserva.
-  schedule:
-    - cron: '37 5 * * *'
+  workflow_call:
+    inputs:
+      snapshot_ref:
+        description: Commit verificado de catalog-data (opcional).
+        type: string
+        required: false
 permissions:
   contents: read
 concurrency:
-  group: cartofonia-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.event_name == 'pull_request' && format('cartofonia-pr-{0}', github.ref) || 'cartofonia-pages' }}
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: ${{ github.repository }}
+          ref: ${{ inputs.snapshot_ref || 'catalog-data' }}
+          path: .catalog-data
+          persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
           cache: npm
+      - name: Exportar el snapshot verificado sin proveedores externos
+        run: node scripts/export-catalog.mjs
       - run: npm ci
       - run: npm test
-      - uses: actions/cache/restore@v4
-        id: trackcache
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        with:
-          path: .cache/tracklists-v1.json
-          key: tracklists-v1-${{ hashFiles('public/data/catalog.json', 'public/data/covers.json') }}-${{ github.run_id }}
-          restore-keys: |
-            tracklists-v1-${{ hashFiles('public/data/catalog.json', 'public/data/covers.json') }}-
-            tracklists-v1-
-      - name: Completar canciones documentadas
-        id: tracklists
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        run: node scripts/import-tracklists.mjs
-      - uses: actions/cache/save@v4
-        if: steps.tracklists.outputs.changed == 'true'
-        with:
-          path: .cache/tracklists-v1.json
-          key: ${{ steps.trackcache.outputs.cache-primary-key }}
       - run: npm run build
+      - name: Verificar artefacto publicado
+        run: |
+          cmp public/data/catalog.json dist/data/catalog.json
+          cmp public/data/covers.json dist/data/covers.json
+          cmp public/data/snapshot.json dist/data/snapshot.json
+          cat dist/data/snapshot.json
       - uses: actions/upload-pages-artifact@v4
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:

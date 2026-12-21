@@ -5,3 +5,5 @@ Cartofonia-MVP-v*.html
 .DS_Store
 .env*
 .cache/
+.catalog-data/
+public/data/snapshot.json

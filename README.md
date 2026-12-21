@@ -1,4 +1,4 @@
-# Cartofonía · MVP v0.5.0
+# Cartofonía · MVP v0.6.1
 
 Atlas editorial de descubrimiento musical. React + TypeScript + Vite. Sin reproducción, búsqueda directa de música, login, base de datos remota ni claves de API.
 
@@ -15,6 +15,17 @@ npm run preview
 ```
 
 `npm run build:standalone` genera el HTML autónomo, con mapa, catálogo y tipografías integrados. Abre el archivo en un navegador moderno: los filtros funcionan sin servidor, pero las portadas y los enlaces externos necesitan Internet. La URL de filtros compartible está disponible en HTTP/HTTPS, no en el archivo local. El ZIP de producción contiene `index.html`, `assets/`, `data/` y licencias; debe servirse vía HTTP, no abrir su index.html directamente.
+
+El catálogo versionado en `main/public/data` es el fixture piloto original (2 listas de canciones). Para desarrollar o generar el HTML autónomo con los datos publicados, recupera primero la rama de datos (en un checkout limpio; la exportación modifica los JSON locales, no los subas a main):
+
+```sh
+git clone --single-branch --branch catalog-data https://github.com/donbuga/cartofonia-.git .catalog-data
+npm run catalog:export
+npm test
+npm run build
+```
+
+Para restaurar los fixtures de main en local: `git restore public/data/catalog.json public/data/covers.json` y retirar el archivo generado `public/data/snapshot.json`. La rama `catalog-data` es la fuente persistente para producción; no se modifica desde el frontend.
 
 ## Arquitectura
 
@@ -36,14 +47,23 @@ El motor combina OR dentro de cada dimensión y AND entre dimensiones, con trata
 4. Ejecutar el flujo «Verificar y publicar Cartofonía» en Actions o hacer push a main después de configurar Pages.
 5. El entorno github-pages mostrará la URL final al terminar el deploy (prevista: https://donbuga.github.io/cartofonia-/). Comprobar la URL, recargar filtros, mapa y portadas y ver la web desde móvil.
 
-El workflow verifica pruebas y compilación antes de desplegar. Vite usa base relativa (`./`), sin rutas de servidor ni API privada. Esta versión no ha sido publicada.
+El workflow verifica el snapshot, ejecuta pruebas y compila antes de desplegar. Vite usa base relativa (`./`), sin rutas de servidor ni API privada. La publicación no consulta MusicBrainz ni requiere la caché de Actions.
 
 ## Datos, límites y licencias
 
-La ingesta periódica y ampliación del catálogo se implementarán en una etapa posterior: esta versión desacopla exploración de APIs en tiempo real. Los metadatos del piloto conservan procedencia y límites descritos en docs. Las portadas se consultan por referencia remota (no se distribuyen copias); respetar derechos correspondientes y aceptar que algunas no carguen. Natural Earth es dominio público. Las fuentes DM Sans, DM Mono y Fraunces incluyen su licencia OFL en public/fonts y en el HTML autónomo. Las condiciones de las fuentes de metadatos deben seguir respetándose según el tipo de dato. Licencia de código del proyecto pendiente de decisión del propietario.
+La ingesta periódica de pistas está separada del despliegue; la expansión a nuevos artistas y países es la fase 0.6.2. Los metadatos del piloto conservan procedencia y límites descritos en docs. Las portadas se consultan por referencia remota (no se distribuyen copias); respetar derechos correspondientes y aceptar que algunas no carguen. Natural Earth es dominio público. Las fuentes DM Sans, DM Mono y Fraunces incluyen su licencia OFL en public/fonts y en el HTML autónomo. Las condiciones de las fuentes de metadatos deben seguir respetándose según el tipo de dato. Licencia de código del proyecto pendiente de decisión del propietario.
 
 Los enlaces exactos de álbum son muy escasos; los enlaces de búsqueda de Spotify/YouTube son alternativas claramente identificadas. No se alojan ni reproducen pistas. La clasificación de baja presencia es experimental: una sola candidata revisada; no equivale a popularidad real. El catálogo todavía no es representativo de la música mundial.
 
-## Listas de canciones (v0.5)
+## Catálogo persistente (v0.6.1)
 
-El despliegue en main ejecuta `node scripts/import-tracklists.mjs` para obtener de MusicBrainz listas de pistas de ediciones identificadas por MBID, con una sola consulta cada 1,25 segundos y caché de datos. Se conservan las listas verificadas anteriores. Si falla el proveedor, se publica el catálogo con las listas documentadas disponibles, sin inventar pistas. Cuando hay una portada de edición se intenta usar esa misma edición; de lo contrario se elige una edición oficial documentada. La ficha identifica la edición y la fuente. Las búsquedas de canciones enlazan a Spotify y YouTube Music; no se garantiza disponibilidad ni reproducción. La primera compilación puede tardar varios minutos. En local, `npm run build` usa el catálogo local sin consultar MusicBrainz.
+- **`main`**: aplicación, esquema, pruebas y referencia de migración `data/migration-floor.json` (huellas de los 226 álbumes, 54 artistas, 155 listas y 1.783 pistas recuperadas del último artefacto publicado de v0.5). El snapshot no depende de una caché que pueda caducar.
+- **`catalog-data/catalog-store`**: fragmentos NDJSON por primer dígito del MBID, portadas, cola de trabajos y manifiesto con hashes, cobertura, procedencia y orden. Se conserva el historial Git de las versiones verificadas. El archivo `data/snapshot.json` de la web identifica el catálogo desplegado.
+- **`scripts/export-catalog.mjs`** valida hashes, integridad y la referencia de migración y exporta el contrato v1 compatible. La división de datos del frontend en índice y detalles diferidos se hará más adelante (v0.6.3).
+- **`scripts/refresh-catalog.mjs`** adquiere exclusivamente listas pendientes, normaliza ediciones oficiales completas y registra reintentos, tiempos y fallos. No reemplaza una lista verificada. Presupuesto de 12 minutos, máximo 250 peticiones, 2 segundos entre inicios de peticiones, backoff por proveedor y circuito abierto ante 403 o errores reiterados. No crea álbumes o artistas aún.
+- Dos workflows: **Verificar y publicar Cartofonía** (push/PR/manual; solo lee el catálogo y compila) y **Actualizar catálogo musical** (diario 05:37 UTC o manual; también prueba un lote de hasta 12 trabajos al cambiar el importador). El job de ingesta tiene permiso de escritura solo mientras necesita guardar cambios, comprueba la rama y nunca fuerza un push. Si cambia el snapshot, invoca el compilador reutilizable con el commit guardado. Si falta una publicación programada anterior, intenta recuperarla. Ausencia de cambios musicales no exige volver a publicar.
+- Si MusicBrainz responde 403, la cola queda bloqueada por seguridad. Revisar el motivo antes de ejecutar manualmente el workflow con `resume_provider`; no utilizar ese control para evadir bloqueos.
+
+Rollback/recuperación: conservar el puntero de commit de un snapshot previamente validado. Se puede reproducir exportando el store de ese commit con la versión de código correspondiente, y verificar su `snapshotId` antes de desplegar. No restaurar mediante un force-push ni publicar snapshots que fallen el mínimo de migración. Fallos de proveedor afectan la cobertura futura, no la información ya publicada. GitHub Actions puede perder avances locales de una corrida cancelada **antes del commit**, pero no los snapshots previamente escritos. El plan y sus criterios de transición están en [Arquitectura v0.6](docs/ARQUITECTURA-CATALOGO-v0.6.md).
+
+Las búsquedas de álbumes van a Spotify, YouTube y YouTube Music; las búsquedas por canción a Spotify y YouTube Music. No se garantiza disponibilidad en esas plataformas. La lista identifica la edición y la fuente cuando están documentadas. Portadas remotas, ninguna música alojada.

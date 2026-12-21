@@ -4,7 +4,7 @@ import {AlbumSearchLinks,TrackList} from '../src/components/TrackList';
 import {searchUrl} from '../src/domain/listening';
 import {data} from './fixture';
 import type {Album} from '../src/domain/engine';
-const existing=data.catalog.albums.find(a=>a.tracks.length)!;
+const existing=data.catalog.albums.find(a=>a.id==='705e96ab-3515-37d1-b3ce-629edc53ee16')!;
 describe('Canciones y búsquedas externas',()=>{
  it('ofrece tres plataformas diferentes para el álbum',()=>{
   render(<AlbumSearchLinks album={existing}/>);

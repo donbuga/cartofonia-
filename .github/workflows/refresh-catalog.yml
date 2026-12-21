@@ -1,0 +1,98 @@
+name: Actualizar catálogo musical
+on:
+  schedule:
+    - cron: '37 5 * * *'
+  workflow_dispatch:
+    inputs:
+      resume_provider:
+        description: Reanudar un proveedor bloqueado solo después de revisar el acceso.
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/refresh-catalog.yml'
+      - 'scripts/refresh-catalog.mjs'
+      - 'scripts/import-tracklists.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: cartofonia-catalog-writer
+  cancel-in-progress: false
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    outputs:
+      commit: ${{ steps.save.outputs.commit }}
+      publish: ${{ steps.publication.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: catalog-data
+          path: .catalog-data
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Pruebas de persistencia y límites (sin API)
+        run: node --test test/import-tracklists.test.mjs test/catalog-store.test.mjs test/refresh-catalog.test.mjs
+      - name: Adquirir listas pendientes en un lote acotado
+        id: refresh
+        env:
+          RESUME_PROVIDER: ${{ inputs.resume_provider == true }}
+          CATALOG_MAX_JOBS: ${{ github.event_name == 'push' && '12' || '100' }}
+        run: node scripts/refresh-catalog.mjs
+      - name: Validar snapshot y guardar solo la rama de datos
+        id: save
+        run: |
+          node scripts/export-catalog.mjs .catalog-data/catalog-store "${RUNNER_TEMP}/catalog-export"
+          cd .catalog-data
+          test "$(git symbolic-ref --short HEAD)" = catalog-data
+          git add -- catalog-store
+          if ! git diff --cached --quiet; then
+            git diff --cached --name-only | while IFS= read -r path; do
+              case "$path" in catalog-store/*) ;; *) exit 1 ;; esac
+            done
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'Actualizar catálogo verificado y cola de adquisición'
+            git push origin HEAD:refs/heads/catalog-data
+          fi
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Determinar si falta publicar el snapshot
+        id: publication
+        env:
+          SNAPSHOT_ID: ${{ steps.refresh.outputs.snapshot_id }}
+          DATA_CHANGED: ${{ steps.refresh.outputs.data_changed }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          node --input-type=module <<'NODE'
+          import {appendFileSync} from 'node:fs';
+          let publish = process.env.DATA_CHANGED === 'true';
+          // On code push the independent build already publishes the current data.
+          // Later runs also detect and repair a failed or outdated deployment.
+          if (!publish && process.env.EVENT_NAME !== 'push') {
+            try {
+              const r=await fetch('https://donbuga.github.io/cartofonia-/data/snapshot.json?check='+encodeURIComponent(process.env.SNAPSHOT_ID),{signal:AbortSignal.timeout(10000),headers:{'Cache-Control':'no-cache'}});
+              publish=!r.ok||(await r.json()).snapshotId!==process.env.SNAPSHOT_ID;
+            } catch { publish=true; }
+          }
+          appendFileSync(process.env.GITHUB_OUTPUT,'publish='+publish+'\n');
+          console.log('Publicar snapshot:',publish);
+          NODE
+  publish:
+    if: needs.refresh.outputs.publish == 'true'
+    needs: refresh
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/deploy.yml
+    with:
+      snapshot_ref: ${{ needs.refresh.outputs.commit }}
