@@ -1,4 +1,4 @@
-# Cartofonía · MVP v0.4.0
+# Cartofonía · MVP v0.5.0
 
 Atlas editorial de descubrimiento musical. React + TypeScript + Vite. Sin reproducción, búsqueda directa de música, login, base de datos remota ni claves de API.
 
@@ -43,3 +43,7 @@ El workflow verifica pruebas y compilación antes de desplegar. Vite usa base re
 La ingesta periódica y ampliación del catálogo se implementarán en una etapa posterior: esta versión desacopla exploración de APIs en tiempo real. Los metadatos del piloto conservan procedencia y límites descritos en docs. Las portadas se consultan por referencia remota (no se distribuyen copias); respetar derechos correspondientes y aceptar que algunas no carguen. Natural Earth es dominio público. Las fuentes DM Sans, DM Mono y Fraunces incluyen su licencia OFL en public/fonts y en el HTML autónomo. Las condiciones de las fuentes de metadatos deben seguir respetándose según el tipo de dato. Licencia de código del proyecto pendiente de decisión del propietario.
 
 Los enlaces exactos de álbum son muy escasos; los enlaces de búsqueda de Spotify/YouTube son alternativas claramente identificadas. No se alojan ni reproducen pistas. La clasificación de baja presencia es experimental: una sola candidata revisada; no equivale a popularidad real. El catálogo todavía no es representativo de la música mundial.
+
+## Listas de canciones (v0.5)
+
+El despliegue en main ejecuta `node scripts/import-tracklists.mjs` para obtener de MusicBrainz listas de pistas de ediciones identificadas por MBID, con una sola consulta cada 1,25 segundos y caché de datos. Se conservan las listas verificadas anteriores. Si falla el proveedor, se publica el catálogo con las listas documentadas disponibles, sin inventar pistas. Cuando hay una portada de edición se intenta usar esa misma edición; de lo contrario se elige una edición oficial documentada. La ficha identifica la edición y la fuente. Las búsquedas de canciones enlazan a Spotify y YouTube Music; no se garantiza disponibilidad ni reproducción. La primera compilación puede tardar varios minutos. En local, `npm run build` usa el catálogo local sin consultar MusicBrainz.

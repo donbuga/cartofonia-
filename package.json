@@ -1,6 +1,6 @@
 {
  "name": "cartofonia",
- "version": "0.4.0",
+ "version": "0.5.0",
  "private": true,
  "type": "module",
  "engines": {
@@ -10,7 +10,7 @@
   "dev": "vite --host 0.0.0.0",
   "build": "tsc -b && vite build",
   "preview": "vite preview --host 0.0.0.0",
-  "test": "vitest run",
+  "test": "vitest run && node --test test/import-tracklists.test.mjs",
   "test:watch": "vitest",
   "check": "tsc -b --pretty false",
   "build:standalone": "npm run build && node scripts/standalone.mjs"

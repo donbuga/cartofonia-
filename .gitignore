@@ -4,3 +4,4 @@ dist/
 Cartofonia-MVP-v*.html
 .DS_Store
 .env*
+.cache/
