@@ -1,0 +1,69 @@
+import {useCallback,useEffect,useMemo,useReducer,useRef,useState} from 'react';
+import {loadDataset,type Dataset} from './data/catalog';
+import {discover,type Album,type Artist} from './domain/engine';
+import {makeModel,newSeed,parseQuery,reducer,resultLabel,serializeQuery,selectionFromFilters,toFilters,type Dimension,type Model} from './domain/exploration';
+import {AtlasMap} from './components/AtlasMap';
+import {Showcase} from './components/Showcase';
+import {FilterBar,FilterDialog} from './components/Filters';
+import {Results} from './components/Results';
+import {DetailDialog,type DetailView} from './components/Detail';
+function scrollResults(){document.getElementById('explorar')?.scrollIntoView({block:'start',behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});}
+function Brand(){return <a className="brand" href="#inicio" aria-label="Cartofonía, inicio"><span className="brand-mark" aria-hidden="true"><i/><i/><i/></span><span>Cartofonía<span className="brand-dot">.</span></span></a>}
+export function AtlasApp({model}:{model:Model}){
+ const [state,dispatch]=useReducer(reducer,model,m=>parseQuery(window.location.search,m));
+ const [routeSeed,setRouteSeed]=useState(newSeed),[filter,setFilter]=useState<Dimension|null>(null),[views,setViews]=useState<DetailView[]>([]);
+ const current=views.at(-1);
+ const lastQuery=useRef(window.location.search);
+ const result=useMemo(()=>discover(model.catalog,toFilters(state)),[model,state]);
+ const open=(v:DetailView)=>setViews([v]);
+ const openAlbum=(a:Album)=>open({type:'album',id:a.id}); const openArtist=(a:Artist)=>open({type:'artist',id:a.id});
+ const openAbout=()=>open({type:'about'});
+ useEffect(()=>{
+  if(window.location.protocol==='file:')return;
+  const url=window.location.pathname+serializeQuery(state)+window.location.hash;
+  if(url!==window.location.pathname+window.location.search+window.location.hash)window.history.replaceState(null,'',url);
+  lastQuery.current=window.location.search;
+ },[state]);
+ useEffect(()=>{
+  const restore=()=>{if(window.location.search===lastQuery.current)return;lastQuery.current=window.location.search;dispatch({type:'restore',state:parseQuery(window.location.search,model)});setFilter(null);setViews([]);};
+  window.addEventListener('popstate',restore);return()=>window.removeEventListener('popstate',restore);
+ },[model]);
+ function random(global:boolean){
+  const f=global?{mode:state.mode}:{...toFilters(state)};
+  const r=discover(model.catalog,{...f,sort:'random',seed:newSeed(),offset:0,limit:1});
+  if(r.mode==='albums'&&r.items[0])openAlbum(r.items[0]);
+  if(r.mode==='artists'&&r.items[0])openArtist(r.items[0].artist);
+ }
+ return <>
+  <header className="masthead"><div className="header-inner"><Brand/><nav aria-label="Principal"><a href="#explorar" className="active">Explorar</a><button className="text-button" onClick={openAbout}>Acerca del atlas</button></nav><button className="primary" onClick={()=>random(true)}><span className="shuffle-icon" aria-hidden="true">⤨</span><span>Sorpréndeme</span></button></div></header>
+  <main id="inicio" className="container">
+   <section className="intro"><div><div className="eyebrow"><span/> ATLAS MUSICAL</div><h1>El mundo suena distinto.</h1><p>Descubre música por lugar, época y sonido. Sin recomendaciones comerciales.</p></div><div className="atlas-index"><span>CATÁLOGO PILOTO</span><div><strong>{model.stats.albums}</strong><small>álbumes</small><strong>{model.stats.countries.length}</strong><small>países</small></div></div></section>
+   <section className="atlas" aria-label="Mapa y sugerencias"><AtlasMap model={model} selected={state.selection.countries} resultLabel={resultLabel(result.total,result.mode)} onCountry={code=>dispatch({type:'toggle',key:'countries',value:code})} onClear={()=>dispatch({type:'set',key:'countries',values:[]})} onList={()=>setFilter('countries')} onResults={scrollResults}/>
+    <Showcase model={model} seed={routeSeed} onRegenerate={()=>setRouteSeed(newSeed())} onRoute={f=>{dispatch({type:'replace',selection:selectionFromFilters(f)});scrollResults();}}/>
+   </section>
+   <section id="explorar" className="explore"><div className="explore-head"><h2>Explorar el catálogo</h2><button className="text-button" onClick={()=>dispatch({type:'clear'})}>Limpiar filtros</button></div>
+    <FilterBar model={model} selection={state.selection} onOpen={setFilter} onRemove={(key,value)=>dispatch({type:'toggle',key,value})}/>
+    <Results model={model} state={state} result={result} onMode={mode=>dispatch({type:'mode',mode})} onSort={sort=>dispatch({type:'sort',sort})} onRandom={()=>random(false)} onAlbum={openAlbum} onArtist={openArtist} onClear={()=>dispatch({type:'clear'})} onPage={offset=>{dispatch({type:'page',offset});scrollResults();}}/>
+   </section>
+  </main>
+  <footer className="footer"><div><a href="#inicio" className="footer-brand">Cartofonía.</a><p>Descubrir, no reproducir.</p></div><span>Cartofonía v0.4 · Catálogo piloto</span><button className="text-button" onClick={openAbout}>Fuentes y cobertura</button></footer>
+  {filter&&<FilterDialog key={filter} model={model} dimension={filter} selected={state.selection[filter]} onDismiss={()=>setFilter(null)} onApply={values=>{dispatch({type:'set',key:filter,values});setFilter(null);scrollResults();}}/>}
+  {current&&<DetailDialog model={model} view={current} canBack={views.length>1} onBack={()=>setViews(v=>v.slice(0,-1))} onDismiss={()=>setViews([])} onNavigate={v=>setViews(s=>[...s,v])}/>}
+ </>;
+}
+type LoadState={kind:'loading'}|{kind:'error';message:string}|{kind:'ready';model:Model};
+export function App({initialData}:{initialData?:Dataset}={}){
+ const [attempt,retry]=useState(0);
+ const [status,setStatus]=useState<LoadState>(()=>initialData?{kind:'ready',model:makeModel(initialData)}:{kind:'loading'});
+ useEffect(()=>{
+  if(initialData)return;
+  const controller=new AbortController();let alive=true;
+  loadDataset(controller.signal).then(data=>{if(alive)setStatus({kind:'ready',model:makeModel(data)});}).catch(err=>{if(alive&&!controller.signal.aborted)setStatus({kind:'error',message:err instanceof Error?err.message:'No se pudo cargar el catálogo.'});});
+  return()=>{alive=false;controller.abort();};
+ },[attempt,initialData]);
+ const handleRetry=useCallback(()=>{setStatus({kind:'loading'});retry(n=>n+1);},[]);
+ if(status.kind==='ready')return <AtlasApp model={status.model}/>;
+ return <><header className="masthead"><div className="header-inner"><Brand/></div></header><main className="container loading-container"><div role={status.kind==='error'?'alert':'status'} className="empty">
+  {status.kind==='error'?<><h2>No pudimos cargar el atlas</h2><p>{status.message}</p><button className="primary" onClick={handleRetry}>Reintentar</button></>:<><h2>Cargando el atlas musical…</h2><p>Preparando el mapa y el catálogo.</p></>}
+ </div></main></>;
+}

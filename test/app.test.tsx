@@ -1,0 +1,51 @@
+import {describe,it,expect,vi} from 'vitest';
+import {render,screen,fireEvent,within} from '@testing-library/react';
+import {App} from '../src/App';
+import {data} from './fixture';
+const count=(text:string)=>expect(screen.getByRole('status')).toHaveTextContent(text);
+function filter(name:RegExp,value:RegExp){fireEvent.click(screen.getByRole('button',{name}));const dlg=screen.getByRole('dialog');fireEvent.click(within(dlg).getByRole('checkbox',{name:value}));fireEvent.click(within(dlg).getByRole('button',{name:'Ver resultados'}));}
+describe('Interfaz React',()=>{
+ it('permite seleccionar Chile en el mapa y limpiar',()=>{
+  render(<App initialData={data}/>);count('226 álbumes');
+  const chile=screen.getByRole('button',{name:'Chile'});fireEvent.click(chile);count('56 álbumes');expect(chile).toHaveAttribute('aria-pressed','true');
+  expect(location.search).toContain('pais=CL');
+  fireEvent.click(screen.getByRole('button',{name:'Quitar Chile'}));count('226 álbumes');
+ });
+ it('combina países e instrumental; cambia a artistas y abre la ficha',()=>{
+  render(<App initialData={data}/>);filter(/País de origen/,/Brasil/);count('38 álbumes');
+  filter(/Idioma \/ instrumental/,/Exclusivamente instrumental/);count('3 álbumes');
+  fireEvent.click(screen.getByRole('button',{name:'Artistas'}));count('1 artista');
+  fireEvent.click(screen.getByRole('button',{name:'Baden Powell'}));
+  const dialog=screen.getByRole('dialog');expect(within(dialog).getByRole('heading',{name:'Baden Powell'})).toBeInTheDocument();
+  fireEvent.click(within(dialog).getByRole('button',{name:'Cerrar ficha'}));expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+ });
+ it('muestra vacío y deshabilita azar filtrado',()=>{
+  render(<App initialData={data}/>);filter(/País de origen/,/Antártida/);count('0 álbumes');expect(screen.getByText('No encontramos coincidencias')).toBeVisible();
+  expect(screen.getByRole('button',{name:/Azar con filtros/})).toBeDisabled();
+  fireEvent.click(screen.getByRole('button',{name:'Restablecer filtros'}));count('226 álbumes');
+ });
+ it('navega una ficha de álbum a artista y atrás',()=>{
+  render(<App initialData={data}/>);const card=document.querySelector<HTMLButtonElement>('#results .album-card')!;fireEvent.click(card);
+  const dialog=screen.getByRole('dialog');expect(within(dialog).getByText('Escuchar en otras plataformas')).toBeVisible();
+  expect(within(dialog).getByRole('link',{name:/Buscar en Spotify/})).toHaveAttribute('target','_blank');
+  const artist=dialog.querySelector<HTMLButtonElement>('.detail-artist-link')!;
+  const name=artist.textContent!;fireEvent.click(artist);expect(within(dialog).getByRole('heading',{name})).toBeVisible();
+  fireEvent.click(within(dialog).getByRole('button',{name:/Volver/}));expect(within(dialog).getByText('Escuchar en otras plataformas')).toBeVisible();
+ });
+ it('mantiene orden y página al cambiar solo hash; abre azar global',()=>{
+  render(<App initialData={data}/>);fireEvent.click(screen.getByRole('button',{name:'Página siguiente'}));
+  expect(screen.getByText('Página 2 de 13')).toBeVisible();
+  history.pushState(null,'','#explorar');fireEvent(window,new PopStateEvent('popstate'));
+  expect(screen.getByText('Página 2 de 13')).toBeVisible();
+  fireEvent.click(screen.getByRole('button',{name:/Sorpréndeme/}));expect(screen.getByRole('dialog')).toBeVisible();
+ });
+ it('restaura consulta de URL',()=>{
+  history.replaceState(null,'','/?pais=CL');render(<App initialData={data}/>);count('56 álbumes');expect(screen.getByRole('button',{name:'Quitar Chile'})).toBeVisible();
+ });
+ it('propaga un error de carga y permite reintentar',async()=>{
+  const stub=vi.spyOn(globalThis,'fetch').mockResolvedValue({ok:false,status:503} as Response);
+  render(<App/>);expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos cargar el atlas');
+  stub.mockImplementation(async(url)=>({ok:true,json:async()=>String(url).endsWith('catalog.json')?data.catalog:String(url).endsWith('map.json')?data.map:data.covers}) as Response);
+  fireEvent.click(screen.getByRole('button',{name:'Reintentar'}));expect(await screen.findByText('El mundo suena distinto.')).toBeVisible();stub.mockRestore();
+ });
+});
