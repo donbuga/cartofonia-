@@ -5,6 +5,9 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+  # Completar progresivamente las listas pendientes; el catálogo en caché se conserva.
+  schedule:
+    - cron: '37 5 * * *'
 permissions:
   contents: read
 concurrency:
