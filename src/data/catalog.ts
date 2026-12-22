@@ -92,6 +92,7 @@ function verifyAlbumDetail(a:Album,expected:AlbumSummary){
   for(const t of a.tracks){const key=(t.disc??1)+':'+t.position;assure(Number.isInteger(t.position)&&t.position>0&&validText(t.title)&&(t.disc===undefined||(Number.isInteger(t.disc)&&t.disc>0))&&!positions.has(key),'Pista inválida.');positions.add(key);}
  }
  if(a.trackEdition)assure(uuid.test(a.trackEdition.releaseId)&&(a.trackEdition.provider==='wikidata'?(/^Q[1-9]\d*$/.test(a.trackEdition.wikidataId??'')&&a.acquisition?.officialReleaseId===a.trackEdition.releaseId&&a.trackSource==='https://www.wikidata.org/wiki/'+a.trackEdition.wikidataId&&a.tracks.every((t,i)=>t.position===i+1&&t.disc===undefined)):(!a.trackEdition.provider&&a.trackSource==='https://musicbrainz.org/release/'+a.trackEdition.releaseId)),'Edición de canciones incoherente.');
+ if(a.trackEdition?.dataset){const d=a.trackEdition.dataset;assure(!a.trackEdition.provider&&/^https:\/\/data\.metabrainz\.org\/pub\/musicbrainz\/data\/json-dumps\/\d{8}-\d{6}\/release\.tar\.xz$/.test(d.source)&&['prefix','full'].includes(d.mode)&&snapshotHash.test(d.sha256),'Procedencia de descarga inválida.');}
  if(a.acquisition)assure(a.acquisition.primaryType==='Album'&&uuid.test(a.acquisition.officialReleaseId)&&a.acquisition.officialReleaseSource==='https://musicbrainz.org/release/'+a.acquisition.officialReleaseId&&strings(a.acquisition.secondaryTypes),'Edición oficial inválida.');
 }
 function verifyArtistDetail(a:Artist,expected:ArtistSummary){

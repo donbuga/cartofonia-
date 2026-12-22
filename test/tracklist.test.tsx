@@ -33,6 +33,13 @@ describe('Canciones y búsquedas externas',()=>{
   expect(screen.getByRole('link',{name:'Wikidata ↗'})).toHaveAttribute('href',album.trackSource);
   expect(screen.getByRole('link',{name:'Buscar Pista de prueba en YouTube Music'})).toBeVisible();
  });
+ it('identifica una lista importada desde el volcado y conserva los enlaces de cada pista',()=>{
+  const releaseId='00000000-0000-0000-0000-000000000001';
+  const album:Album={...existing,tracks:[{position:1,disc:1,title:'Pista de prueba'}],trackSource:'https://musicbrainz.org/release/'+releaseId,trackEdition:{releaseId,title:existing.title,date:'1971',dataset:{source:'https://data.metabrainz.org/pub/musicbrainz/data/json-dumps/20261222-001001/release.tar.xz',mode:'prefix',sha256:'a'.repeat(64)}}};
+  render(<TrackList album={album}/>);
+  expect(screen.getByRole('link',{name:'MusicBrainz (datos descargados) ↗'})).toHaveAttribute('href',album.trackSource);
+  expect(screen.getByRole('link',{name:'Buscar Pista de prueba en Spotify'})).toBeVisible();
+ });
  it('muestra discos, número y duración de pistas; usa el crédito de cada canción',()=>{
   const album:Album={...existing,tracks:[{position:1,disc:1,number:'A1',title:'Día & noche',durationMs:185000,artistCredit:'Artista invitado'},{position:1,disc:2,title:'Otra'}],trackSource:'https://musicbrainz.org/release/00000000-0000-0000-0000-000000000001',trackEdition:{releaseId:'00000000-0000-0000-0000-000000000001',title:existing.title,date:'1971'}};
   render(<TrackList album={album}/>);

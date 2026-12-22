@@ -1,0 +1,89 @@
+name: Importar volcado musical en lote
+on:
+  workflow_dispatch:
+    inputs:
+      snapshot:
+        description: Fecha y hora del volcado oficial (AAAAMMDD-HHMMSS)
+        required: true
+        default: '20261222-001001'
+        type: string
+      prefix_mib:
+        description: MiB máximos de la muestra (1 a 256)
+        required: true
+        default: '128'
+        type: string
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/import-dump.yml'
+permissions:
+  contents: read
+concurrency:
+  group: cartofonia-catalog-writer
+  cancel-in-progress: false
+jobs:
+  import:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    outputs:
+      commit: ${{ steps.save.outputs.commit }}
+      publish: ${{ steps.apply.outputs.data_changed }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: catalog-data
+          path: .catalog-data
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Pruebas del importador sin red
+        run: |
+          python3 -m unittest discover -s test -p 'test_dump_extract.py'
+          node --test test/import-dump.test.mjs test/catalog-store.test.mjs
+      - name: Descargar y seleccionar un rango acotado del archivo oficial
+        env:
+          SNAPSHOT: ${{ inputs.snapshot || '20261222-001001' }}
+          PREFIX_MIB: ${{ inputs.prefix_mib || '128' }}
+        run: |
+          set -euo pipefail
+          [[ "$SNAPSHOT" =~ ^[0-9]{8}-[0-9]{6}$ ]]
+          [[ "$PREFIX_MIB" =~ ^[1-9][0-9]{0,2}$ ]]
+          (( PREFIX_MIB <= 256 ))
+          node scripts/import-dump.mjs targets .catalog-data/catalog-store "$RUNNER_TEMP/dump-targets.json"
+          python3 scripts/extract-mb-dump.py --source "https://data.metabrainz.org/pub/musicbrainz/data/json-dumps/$SNAPSHOT/release.tar.xz" --prefix-mib "$PREFIX_MIB" --targets "$RUNNER_TEMP/dump-targets.json" --output "$RUNNER_TEMP/dump-selection.ndjson" --report "$RUNNER_TEMP/dump-report.json"
+      - name: Validar e importar sin consultar APIs
+        id: apply
+        run: node scripts/import-dump.mjs apply .catalog-data/catalog-store "$RUNNER_TEMP/dump-selection.ndjson" "$RUNNER_TEMP/dump-report.json"
+      - name: Validar y guardar solo el catálogo incremental
+        id: save
+        run: |
+          node scripts/export-catalog.mjs .catalog-data/catalog-store "$RUNNER_TEMP/catalog-export"
+          cd .catalog-data
+          test "$(git symbolic-ref --short HEAD)" = catalog-data
+          git add -- catalog-store
+          if ! git diff --cached --quiet; then
+            git diff --cached --name-only | while IFS= read -r path; do
+              case "$path" in catalog-store/*) ;; *) exit 1 ;; esac
+            done
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'Importar metadatos verificados desde volcado MusicBrainz'
+            git push origin HEAD:refs/heads/catalog-data
+          fi
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  publish:
+    if: needs.import.outputs.publish == 'true'
+    needs: import
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/deploy.yml
+    with:
+      snapshot_ref: ${{ needs.import.outputs.commit }}

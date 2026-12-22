@@ -29,6 +29,7 @@ export function validateTrackData(a){
   const e=a.trackEdition;
   const wd=e.provider==='wikidata';
   ensure(MBID.test(e.releaseId)&&text(e.title)&&typeof e.date==='string'&&(wd?(/^Q[1-9]\d*$/.test(e.wikidataId)&&a.acquisition?.officialReleaseId===e.releaseId&&a.trackSource==='https://www.wikidata.org/wiki/'+e.wikidataId):(!e.provider&&a.trackSource==='https://musicbrainz.org/release/'+e.releaseId)),'Edición inválida: '+a.id);
+  if(e.dataset)ensure(!wd&&/^https:\/\/data\.metabrainz\.org\/pub\/musicbrainz\/data\/json-dumps\/\d{8}-\d{6}\/release\.tar\.xz$/.test(e.dataset.source)&&['prefix','full'].includes(e.dataset.mode)&&/^[a-f0-9]{64}$/.test(e.dataset.sha256),'Procedencia de dump inválida: '+a.id);
   if(wd)ensure(a.tracks.every((t,i)=>t.position===i+1&&t.disc===undefined),'Orden Wikidata inválido: '+a.id);
  }else ensure(legacy.has(a.id),'Lista sin edición verificable: '+a.id);
  const keys=new Set();

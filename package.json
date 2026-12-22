@@ -1,6 +1,6 @@
 {
  "name": "cartofonia",
- "version": "0.6.5",
+ "version": "0.6.6",
  "private": true,
  "type": "module",
  "engines": {
@@ -14,6 +14,7 @@
   "test:watch": "vitest",
   "check": "tsc -b --pretty false",
   "build:standalone": "npm run build && node scripts/standalone.mjs",
+  "catalog:import-dump": "node scripts/import-dump.mjs",
   "catalog:export": "node scripts/export-catalog.mjs",
   "catalog:fixture": "node scripts/export-fixture.mjs",
   "test:scale": "vitest run test/scale.test.ts --reporter=verbose --silent=false"

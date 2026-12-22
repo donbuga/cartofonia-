@@ -1,4 +1,4 @@
-# Cartofonía · MVP v0.6.5
+# Cartofonía · MVP v0.6.6
 
 Atlas editorial de descubrimiento musical. React + TypeScript + Vite. Sin reproducción, búsqueda directa de música, login, base de datos remota ni claves de API.
 
@@ -96,3 +96,9 @@ Los países con catálogo tienen un marcador accesible con un área de pulsació
 - Una lista de canciones estructurada en Wikidata se puede publicar sin usar MusicBrainz en ese lote únicamente si la edición oficial ya se había verificado, la entidad de edición es distinta del grupo y coinciden identidad, número de canciones y posiciones consecutivas. Se muestra la fuente real; no se deducen discos, duraciones ni idiomas.
 - Si Wikidata no tiene datos suficientes, sigue el flujo MusicBrainz. El circuito abre antes si al menos 50 % de 6 o más peticiones recientes fallan; cada proveedor respeta sus propias pausas.
 - [Estudio y criterios de integración](docs/FUENTES-v0.6.5.md).
+
+## Importación por lote (v0.6.6)
+
+- Importador incremental de ediciones JSON de MusicBrainz: genera objetivos verificados, filtra el archivo comprimido en streaming y completa listas o agrega álbumes con procedencia explícita.
+- Workflow manual de muestra acotada (128 MiB por defecto); importación local del archivo completo con SHA256 oficial. No se descarga el archivo completo en Pages ni se copia contenido suplementario.
+- [Guía de ejecución y criterios de calidad](docs/IMPORTACION-v0.6.6.md).
