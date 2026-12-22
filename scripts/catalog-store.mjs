@@ -82,15 +82,17 @@ export function initialQueue(c){
 }
 export function validateQueue(queue,c){
  ensure(queue?.schemaVersion===1&&queue.provider&&typeof queue.provider.blocked==='boolean'&&when(queue.provider.nextEligibleAt)&&queue.jobs&&typeof queue.jobs==='object'&&!Array.isArray(queue.jobs),'Cola incompatible.');
+ ensure(queue.acquisition===undefined||['tracks','expansion'].includes(queue.acquisition.nextLane),'Turno de adquisición inválido.');
+ const validOffset=j=>j.releaseOffset===undefined||(Number.isInteger(j.releaseOffset)&&j.releaseOffset>=0);
  ensure(Object.keys(queue.jobs).length===c.albums.length,'Cola no cubre todos los álbumes.');
- for(const a of c.albums){const j=queue.jobs[a.id];ensure(j?.type==='tracklist'&&j.entityId===a.id&&states.has(j.status)&&Number.isInteger(j.attempts)&&j.attempts>=0&&when(j.lastAttemptAt)&&when(j.nextAttemptAt),'Trabajo inválido: '+a.id);ensure((j.status==='done')===Boolean(a.tracks.length),'Cola y lista incoherentes: '+a.id);}
+ for(const a of c.albums){const j=queue.jobs[a.id];ensure(j?.type==='tracklist'&&j.entityId===a.id&&states.has(j.status)&&Number.isInteger(j.attempts)&&j.attempts>=0&&when(j.lastAttemptAt)&&when(j.nextAttemptAt)&&validOffset(j),'Trabajo inválido: '+a.id);ensure((j.status==='done')===Boolean(a.tracks.length),'Cola y lista incoherentes: '+a.id);}
  if(queue.expansion!==undefined){
   const e=queue.expansion;
   ensure(e?.schemaVersion===1&&e.countries&&e.artists&&e.groups&&e.providers,'Cola de expansión incompatible.');
   for(const p of Object.values(e.providers))ensure(typeof p.blocked==='boolean'&&when(p.nextEligibleAt),'Estado de proveedor inválido.');
   for(const [code,j] of Object.entries(e.countries))ensure(/^[A-Z]{2}$/.test(code)&&Number.isInteger(j.offset)&&j.offset>=0&&when(j.nextAttemptAt),'Cursor de país inválido.');
   for(const [id,j] of Object.entries(e.artists))ensure(MBID.test(id)&&j.id===id&&/^[A-Z]{2}$/.test(j.country)&&['identity','discography','done','review'].includes(j.stage)&&Number.isInteger(j.offset)&&j.offset>=0&&when(j.nextAttemptAt),'Trabajo de artista inválido.');
-  for(const [id,j] of Object.entries(e.groups))ensure(MBID.test(id)&&j.id===id&&MBID.test(j.artistId)&&e.artists[j.artistId]&&['pending','done','review'].includes(j.status)&&when(j.nextAttemptAt),'Trabajo de álbum inválido.');
+  for(const [id,j] of Object.entries(e.groups))ensure(MBID.test(id)&&j.id===id&&MBID.test(j.artistId)&&e.artists[j.artistId]&&['pending','done','review'].includes(j.status)&&when(j.nextAttemptAt)&&validOffset(j),'Trabajo de álbum inválido.');
  }
  return queue;
 }

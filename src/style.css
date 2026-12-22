@@ -24,3 +24,11 @@ dialog{border:1px solid var(--hair);border-radius:9px;background:var(--paper);co
 .tracklist-summary{font-size:12px;color:var(--muted);margin:0 0 10px}.tracklist-summary a{color:var(--ink);text-decoration:underline;text-underline-offset:2px}.track-disc h4{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:15px 0 6px}
 .track-list{list-style:none;margin:0;padding:0;font-size:14px}.track-list li{display:grid;grid-template-columns:30px minmax(0,1fr) auto auto;align-items:center;gap:10px;min-height:42px;padding:7px 0;border-bottom:1px solid var(--hair)}.track-list li:last-child{border-bottom:0}.track-number{font-variant-numeric:tabular-nums;font-size:12px;color:var(--muted);text-align:center}.track-title{min-width:0;overflow-wrap:anywhere;grid-column:2}.track-duration{font-size:12px;color:var(--muted);white-space:nowrap;grid-column:3;font-variant-numeric:tabular-nums}.track-actions{grid-column:4;display:flex;gap:5px;align-items:center;justify-content:flex-end}.track-search{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border:1px solid var(--hair);border-radius:7px;text-decoration:none;background:var(--paper);transition:background .15s,transform .15s}.track-search:hover{background:#e4eadf;transform:translateY(-1px)}.track-search:focus-visible{outline:2px solid currentColor;outline-offset:2px}.track-search svg{width:20px;height:20px;display:block}
 @media(max-width:560px){.track-list li{gap:6px;grid-template-columns:23px minmax(0,1fr) auto auto;font-size:13px}.track-actions{gap:4px}.track-search{width:36px;height:40px}.track-search svg{width:19px;height:19px}.track-duration{font-size:11px}}
+
+/* A country with catalogue has one accessible, precise marker control. Its
+   visible dot is smaller than the touch target; polygons remain clickable. */
+.marker .marker-target{fill:transparent;stroke:none;pointer-events:all}
+.marker .marker-dot{pointer-events:none}
+.marker .marker-target:focus-visible{outline:none;stroke:var(--orange);stroke-width:2;stroke-dasharray:3 2;vector-effect:non-scaling-stroke}
+.marker.selected .marker-target{fill:transparent;stroke:none}
+.marker.selected .marker-target:focus-visible{stroke:var(--deep);stroke-width:2}

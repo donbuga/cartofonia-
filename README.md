@@ -1,4 +1,4 @@
-# Cartofonía · MVP v0.6.3
+# Cartofonía · MVP v0.6.4
 
 Atlas editorial de descubrimiento musical. React + TypeScript + Vite. Sin reproducción, búsqueda directa de música, login, base de datos remota ni claves de API.
 
@@ -55,7 +55,7 @@ Los enlaces exactos de álbum son muy escasos; los enlaces de búsqueda de Spoti
 - **`main`**: aplicación, esquema, pruebas y referencia de migración `data/migration-floor.json` (huellas de los 226 álbumes, 54 artistas, 155 listas y 1.783 pistas recuperadas del último artefacto publicado de v0.5). El snapshot no depende de una caché que pueda caducar.
 - **`catalog-data/catalog-store`**: fragmentos NDJSON por primer dígito del MBID, portadas, cola de trabajos y manifiesto con hashes, cobertura, procedencia y orden. Se conserva el historial Git de las versiones verificadas. El archivo `data/snapshot.json` de la web identifica el catálogo desplegado.
 - **`scripts/export-catalog.mjs`** valida hashes, integridad y la referencia de migración y genera el contrato v2: manifiesto, índice compacto y fragmentos diferidos. El formato v1 se conserva solo para tests y HTML autónomo; no se despliega.
-- **`scripts/refresh-catalog.mjs`** orquesta la expansión y adquiere listas pendientes, normaliza ediciones oficiales completas y registra reintentos, tiempos y fallos. No reemplaza una lista verificada. Presupuesto de 12 minutos, máximo 250 peticiones, 2 segundos entre inicios de peticiones, backoff por proveedor y circuito abierto ante 403 o errores reiterados. La expansión comparte sus límites de peticiones con el importador de pistas.
+- **`scripts/refresh-catalog.mjs`** orquesta la expansión y adquiere listas pendientes, normaliza ediciones oficiales completas y registra reintentos, tiempos y fallos. No reemplaza una lista verificada. Presupuesto de 12 minutos, máximo 250 peticiones, 3 segundos entre inicios de peticiones a MusicBrainz, backoff por proveedor y circuito abierto ante 403 o errores reiterados. La expansión comparte sus límites de peticiones con el importador de pistas; v0.6.4 alterna pequeños lotes para no monopolizar el presupuesto.
 - Dos workflows: **Verificar y publicar Cartofonía** (push/PR/manual; solo lee el catálogo y compila) y **Actualizar catálogo musical** (diario 05:37 UTC o manual; también prueba un lote acotado al cambiar los adaptadores o la configuración). El job de ingesta tiene permiso de escritura solo mientras necesita guardar cambios, comprueba la rama y nunca fuerza un push. Si cambia el snapshot, invoca el compilador reutilizable con el commit guardado. Si falta una publicación programada anterior, intenta recuperarla. Ausencia de cambios musicales no exige volver a publicar.
 - Si MusicBrainz responde 403, la cola queda bloqueada por seguridad. Revisar el motivo antes de ejecutar manualmente el workflow con `resume_provider`; no utilizar ese control para evadir bloqueos.
 
@@ -80,3 +80,12 @@ Las búsquedas de álbumes van a Spotify, YouTube y YouTube Music; las búsqueda
 - Las fichas completas se solicitan al abrirlas, con rutas vinculadas al identificador del snapshot y caché LRU de hasta 24 fragmentos en memoria. Un fallo de detalle no interrumpe la exploración. Si el snapshot anterior ya no está publicado, la interfaz ofrece recargar.
 - Filtros, facetas, discografías y ranking reutilizan índices en memoria; paginar no vuelve a ordenar el catálogo.
 - La prueba de escala genera 10.000 álbumes sintéticos exclusivamente durante los tests; jamás se exportan a producción. Consulta [la arquitectura y resultados](docs/ESCALA-FRONTEND-v0.6.3.md).
+
+
+## Adquisición equilibrada y precisión del mapa (v0.6.4)
+
+Se alternan lotes de listas pendientes y expansión de álbumes, priorizando candidatos ya verificados, con cursores persistentes para las ediciones y un turno de continuación. El diagnóstico distingue estado HTTP, agotamiento de tiempo, JSON y forma de respuesta por endpoint. Se conserva el bloqueo ante 403 y se pausa inmediatamente ante 429. La cola de candidatos limita el descubrimiento adicional para evitar acumular cientos de identidades sin discos.
+
+Los países con catálogo tienen un marcador accesible con un área de pulsación independiente del polígono; las superficies geográficas y la lista de países siguen disponibles. La cobertura de países cuenta solo orígenes confirmados que aparecen en álbumes con créditos completos.
+
+[Diagnóstico y criterios de esta iteración](docs/ADQUISICION-v0.6.4.md).

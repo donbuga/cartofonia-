@@ -2,7 +2,7 @@ import {MBID,assertNoRegression,validateCatalog,validateQueue,initialQueue,sha25
 import {MusicBrainzClient,HttpError,StopError} from './provider-client.mjs';
 import {bestRelease} from './import-tracklists.mjs';
 
-const DAY=86400000, HOUR=3600000, PAGE=24;
+const DAY=86400000, HOUR=3600000, PAGE=24, MAX_QUEUED_NEW=96;
 const iso=t=>new Date(t).toISOString(), due=(t,n)=>!t||Date.parse(t)<=n;
 const state=()=>({blocked:false,nextEligibleAt:null,reason:null});
 const mb=(type,id)=>'https://musicbrainz.org/'+type+'/'+id;
@@ -114,7 +114,7 @@ function candidateOrder(a,b,turn){
  if(turn%3===0){const d=Number(measured(b))-Number(measured(a));if(d)return d;if(measured(a)&&measured(b)&&a.metric.listeners!==b.metric.listeners)return a.metric.listeners-b.metric.listeners;}
  return stable(a.id).localeCompare(stable(b.id));
 }
-function selectTask(e,catalog,now){
+export function selectTask(e,catalog,now){
  const c=counts(catalog);
  // A pending group is finished before paging its artist further.
  const candidates=[];
@@ -127,21 +127,26 @@ function selectTask(e,catalog,now){
   const g=groups.filter(g=>due(g.nextAttemptAt,now)).sort((a,b)=>Number(a.secondaryTypes.length>0)-Number(b.secondaryTypes.length>0)||stable(a.id).localeCompare(stable(b.id)))[0];
   if(g)candidates.push({a,g});else if(!groups.length&&!a.exhausted)candidates.push({a,g:null});else if(!groups.length){a.stage='done';}
  }
- // New artists first, then underrepresented countries; last worked is a
- // fairness tie-breaker so a long discography cannot monopolize a batch.
- candidates.sort((x,y)=>Number(x.a.existing)-Number(y.a.existing)||(c[x.a.country]??0)-(c[y.a.country]??0)||Date.parse(x.a.lastAttemptAt??'1970-01-01')-Date.parse(y.a.lastAttemptAt??'1970-01-01')||candidateOrder(x.a,y.a,e.turn));
+ // Finish candidate groups, then discographies, rather than accumulating
+ // identities. Underrepresented countries and new artists remain preferred.
+ // A periodic identity slot prevents discovery from becoming permanently starved.
+ const identitySlot=e.turn%7===6&&candidates.some(x=>x.a.stage==='identity');
+ const priority=x=>identitySlot?(x.a.stage==='identity'?0:1):x.g?0:x.a.stage==='discography'?1:2;
+ candidates.sort((x,y)=>Number(x.a.existing)-Number(y.a.existing)||priority(x)-priority(y)||(c[x.a.country]??0)-(c[y.a.country]??0)||Date.parse(x.a.lastAttemptAt??'1970-01-01')-Date.parse(y.a.lastAttemptAt??'1970-01-01')||candidateOrder(x.a,y.a,e.turn));
  return candidates[0];
 }
-export async function expandCatalog(data,{client=new MusicBrainzClient(),wd=new MusicBrainzClient({baseUrl:'https://query.wikidata.org/sparql',providerName:'Wikidata',intervalMs:2000,maxRequests:3,budgetMs:60000}),lb=new MusicBrainzClient({baseUrl:'https://api.listenbrainz.org/1/',providerName:'ListenBrainz',intervalMs:2000,maxRequests:1,budgetMs:120000}),now=Date.now,resume=false,maxJobs=100,checkpoint=async()=>{},countries=null,seeds=null}={}){
+export async function expandCatalog(data,{client=new MusicBrainzClient(),wd=new MusicBrainzClient({baseUrl:'https://query.wikidata.org/sparql',providerName:'Wikidata',intervalMs:2000,maxRequests:3,budgetMs:60000}),lb=new MusicBrainzClient({baseUrl:'https://api.listenbrainz.org/1/',providerName:'ListenBrainz',intervalMs:2000,maxRequests:1,budgetMs:120000}),now=Date.now,resume=false,maxJobs=100,maxSteps=Math.max(1,Math.floor(maxJobs*2/3)),discoverCandidates=true,checkpoint=async()=>{},countries=null,seeds=null}={}){
  const prior=structuredClone(data);
  countries??=await readJson(new URL('../data/expansion-countries.json',import.meta.url));
  seeds??=await readJson(new URL('../data/expansion-seeds.json',import.meta.url));
- const report={editorialAdded:applyEditorialSeeds(data,seeds),candidatesAdded:0,artistsAdded:0,albumsAdded:0,review:0,steps:0};
+ const report={editorialAdded:discoverCandidates?applyEditorialSeeds(data,seeds):0,candidatesAdded:0,artistsAdded:0,albumsAdded:0,review:0,steps:0};
  const e=ensureExpansion(data,countries);
  if(resume){data.queue.provider=state();for(const j of Object.values(data.queue.jobs))if(j.status==='blocked'){j.status='retry';j.nextAttemptAt=null;} }
  // Consume Wikidata separately even while MusicBrainz is cooling down.
- if(ready(e.providers.wikidata,now())){
-  for(const [country,j] of getCountryOrder(e,data.catalog,now()).slice(0,maxJobs<=12?1:3)){
+ if(discoverCandidates&&ready(e.providers.wikidata,now())){
+  const queued=Object.values(e.artists).filter(a=>!a.existing&&['identity','discography'].includes(a.stage)).length;
+  const slots=Math.max(0,Math.floor((MAX_QUEUED_NEW-queued)/PAGE));
+  for(const [country,j] of getCountryOrder(e,data.catalog,now()).slice(0,Math.min(slots,maxJobs<=12?1:3))){
    try{
     const q=countryQuery(countries[country],j.offset);
     const r=await wd.request('?'+new URLSearchParams({query:q,format:'json'}),v=>Array.isArray(v?.results?.bindings));
@@ -153,7 +158,7 @@ export async function expandCatalog(data,{client=new MusicBrainzClient(),wd=new 
   }
  }
  // Batch metrics are optional; they do not classify fame or block discovery.
- if(ready(e.providers.listenbrainz,now())){
+ if(discoverCandidates&&ready(e.providers.listenbrainz,now())){
   const list=Object.values(e.artists).filter(a=>a.stage==='identity'&&!a.metric&&due(a.metricNext,now())).sort((a,b)=>stable(a.id).localeCompare(stable(b.id))).slice(0,25);
   if(list.length){
    try{
@@ -171,7 +176,7 @@ export async function expandCatalog(data,{client=new MusicBrainzClient(),wd=new 
  client.maxRequests=Math.min(originalLimit,client.requests+Math.max(1,Math.floor(Math.min(originalLimit,maxJobs*2)*2/3)));
  try{
   if(ready(data.queue.provider,now())){
-   while(report.steps<Math.max(1,Math.floor(maxJobs*2/3))&&!client.stopReason){
+   while(report.steps<maxSteps&&!client.stopReason){
     const task=selectTask(e,data.catalog,now());if(!task)break;
     const {a,g}=task,j=g??a;
     try{
@@ -181,19 +186,23 @@ export async function expandCatalog(data,{client=new MusicBrainzClient(),wd=new 
       if(!normalized){a.stage='review';a.reason='Identidad, tipo u origen contradictorio.';report.review++;}
       else{a.artist=normalized;a.stage='discography';}
      }else if(g){
-      const r=await client.request('release?release-group='+g.id+'&limit=15&status=official&inc=recordings+release-groups+artist-credits&fmt=json',v=>Array.isArray(v?.releases));
+      const offset=g.releaseOffset??0;
+      const r=await client.request('release?release-group='+g.id+'&limit=5&offset='+offset+'&status=official&inc=recordings+release-groups+artist-credits&fmt=json',v=>Array.isArray(v?.releases));
       const official=officialRelease(r.releases,g);
       const artist=data.catalog.artists.find(v=>v.id===a.id)??a.artist;
-      if(!official||!artist){g.status='review';g.reason='No se verificó una edición oficial con crédito concordante.';report.review++;}
+      if(!official&&r.releases.length&&Number.isInteger(r['release-count'])&&offset+r.releases.length<r['release-count']){g.releaseOffset=offset+r.releases.length;g.reason='Continuar búsqueda de ediciones.';}
+      else if(!official||!artist){g.status='review';g.reason='No se verificó una edición oficial con crédito concordante.';report.review++;}
       else{
-       const tracks=bestRelease([official],g.id,g.artistCredit);
-       const album=albumRecord({...g,releaseId:official.id,verifiedAt:iso(now()),tracks});
+       const candidates=r.releases.filter(r=>officialRelease([r],g));
+       const tracks=bestRelease(candidates,g.id,g.artistCredit);
+       const edition=tracks?candidates.find(r=>r.id===tracks.trackEdition.releaseId):official;
+       const album=albumRecord({...g,releaseId:edition.id,verifiedAt:iso(now()),tracks});
        const wasNew=!data.catalog.artists.some(v=>v.id===artist.id);
-       if(appendAlbum(data,artist,album,official['cover-art-archive']?.front===true?'https://coverartarchive.org/release/'+official.id+'/front-250':null)){report.albumsAdded++;if(wasNew)report.artistsAdded++;}
-       g.status='done';g.reason=null;
+       if(appendAlbum(data,artist,album,edition['cover-art-archive']?.front===true?'https://coverartarchive.org/release/'+edition.id+'/front-250':null)){report.albumsAdded++;if(wasNew)report.artistsAdded++;}
+       g.status='done';g.reason=null;delete g.releaseOffset;
       }
      }else{
-      const r=await client.request('release-group?artist='+a.id+'&type=album&limit=50&offset='+a.offset+'&inc=artist-credits&fmt=json',v=>Array.isArray(v?.['release-groups'])&&Number.isInteger(v['release-group-count']));
+      const r=await client.request('release-group?artist='+a.id+'&type=album&limit=25&offset='+a.offset+'&inc=artist-credits+genres&fmt=json',v=>Array.isArray(v?.['release-groups'])&&Number.isInteger(v['release-group-count']));
       const rows=r['release-groups'];
       for(const row of rows){
        const item=normalizeGroup(row,a.id);
@@ -216,5 +225,5 @@ export async function expandCatalog(data,{client=new MusicBrainzClient(),wd=new 
   }
  }finally{client.maxRequests=originalLimit;}
  validateCatalog(data.catalog,data.covers);validateQueue(data.queue,data.catalog);assertNoRegression(prior,data);
- return {...report,requests:{musicbrainz:client.requests,wikidata:wd.requests,listenbrainz:lb.requests},providerErrors:{musicbrainz:client.errors,wikidata:wd.errors,listenbrainz:lb.errors},pendingCandidates:Object.values(e.artists).filter(a=>!a.existing&&['identity','discography'].includes(a.stage)).length,pendingGroups:Object.values(e.groups).filter(g=>g.status==='pending').length,reviewArtists:Object.values(e.artists).filter(a=>a.stage==='review').length,reviewGroups:Object.values(e.groups).filter(g=>g.status==='review').length,countryCoverage:counts(data.catalog),musicbrainzPause:data.queue.provider.reason};
+ return {...report,requests:{musicbrainz:client.requests,wikidata:wd.requests,listenbrainz:lb.requests},providerErrors:{musicbrainz:client.errors,wikidata:wd.errors,listenbrainz:lb.errors},pendingCandidates:Object.values(e.artists).filter(a=>!a.existing&&['identity','discography'].includes(a.stage)).length,pendingGroups:Object.values(e.groups).filter(g=>g.status==='pending').length,reviewArtists:Object.values(e.artists).filter(a=>a.stage==='review').length,reviewGroups:Object.values(e.groups).filter(g=>g.status==='review').length,countryCoverage:counts(data.catalog),musicbrainzPause:data.queue.provider.reason,diagnostics:{wikidata:wd.diagnostics,listenbrainz:lb.diagnostics}};
 }

@@ -96,3 +96,29 @@ test('CLI completa la expansión offline y guarda el snapshot aun con proveedore
   const final=await readStore(root);assertNoRegression(d,final);assert.equal(final.catalog.albums.length,d.catalog.albums.length+report.expansion.editorialAdded);
  }finally{await rm(dir,{recursive:true,force:true});}
 });
+test('adquisición alterna pistas pendientes y candidatos verificados, y publica un álbum antes de validar todas las identidades',async()=>{
+ const {acquire}=await import('../scripts/refresh-catalog.mjs');
+ const d=fresh(),target=d.catalog.albums.find(a=>d.covers[a.id]&&!a.acquisition);
+ target.tracks=[];delete target.trackSource;delete target.trackEdition;
+ d.queue=initialQueue(d.catalog);
+ for(const j of Object.values(d.queue.jobs))if(j.entityId!==target.id&&j.status==='pending'){j.status='retry';j.nextAttemptAt='2027-01-01T00:00:00Z';}
+ const e=ensureExpansion(d,{IS:'Q189'});
+ acceptCandidates(e,d.catalog,[candidate()],'IS');
+ const extraId='44444444-4444-4444-8444-444444444444';
+ acceptCandidates(e,d.catalog,[candidate('Q190',extraId)],'IS');
+ e.artists[id].artist=verifiedArtist(artist,e.artists[id]);e.artists[id].stage='discography';
+ e.providers.wikidata.blocked=true;e.providers.listenbrainz.blocked=true;
+ const verifiedTrack={...official,id:d.covers[target.id].split('/')[4],title:target.title,'release-group':{id:target.id},'artist-credit':[]};
+ const h=harness({mbHandler:url=>url.includes('/release/')?res(200,verifiedTrack):url.includes('release-group?artist='+id)?res(200,{'release-groups':[group],'release-group-count':1}):url.includes('release-group='+gid)?res(200,{releases:[official]}):res(404,{})});
+ const before=structuredClone(d);
+ const r=await acquire(d,{...h,maxJobs:6});
+ const paths=h.paths.filter(x=>x[0]==='MusicBrainz').map(x=>x[1]);
+ assert.match(paths[0],/\/release\//);assert.match(paths[1],new RegExp('release-group\\?artist='+id));assert.match(paths[2],new RegExp('release-group='+gid));
+ assert.equal(r.added,1);assert.equal(r.expansion.albumsAdded,1);assert.ok(d.catalog.albums.some(a=>a.id===gid));assertNoRegression(before,d);validateQueue(d.queue,d.catalog);
+});
+test('ediciones oficiales paginadas esperan la página siguiente antes de enviar a revisión',async()=>{
+ const d=fresh();
+ let browse=0;const h=harness({mbHandler:url=>url.includes('/artist/')?res(200,artist):url.includes('release-group?')?res(200,{'release-groups':[group],'release-group-count':1}):++browse===1?res(200,{'release-count':2,releases:[{...official,status:'Bootleg'}]}):res(200,{'release-count':2,releases:[official]})});
+ const r=await expandCatalog(d,h);
+ assert.equal(r.albumsAdded,1);assert.equal(d.queue.expansion.groups[gid].status,'done');assert.ok(h.paths.some(x=>x[1].includes('limit=5&offset=1')));
+});

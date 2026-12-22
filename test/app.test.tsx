@@ -10,6 +10,17 @@ const secondPage='Página 2 de '+Math.ceil(data.catalog.albums.length/PAGE_SIZE)
 const count=(text:string)=>expect(screen.getByRole('status')).toHaveTextContent(text);
 function filter(name:RegExp,value:RegExp){fireEvent.click(screen.getByRole('button',{name}));const dlg=screen.getByRole('dialog');fireEvent.click(within(dlg).getByRole('checkbox',{name:value}));fireEvent.click(within(dlg).getByRole('button',{name:'Ver resultados'}));}
 describe('Interfaz React',()=>{
+ it('usa un marcador accesible de Chile con coordenadas verificadas, en vez del centro de su polígono',()=>{
+  render(<App initialData={data}/>);
+  const marker=screen.getByRole('button',{name:'Chile'});
+  expect(marker.tagName.toLowerCase()).toBe('circle');
+  expect(marker.closest('g')).toHaveAttribute('data-code','CL');
+  expect(document.querySelector('path[data-code="CL"]')).toHaveAttribute('aria-hidden','true');
+  fireEvent.keyDown(marker,{key:'Enter'});
+  expect(screen.getByRole('button',{name:'Quitar Chile'})).toBeVisible();
+  expect(marker).toHaveAttribute('aria-pressed','true');
+  expect(screen.getByRole('button',{name:'Argentina'})).toHaveAttribute('aria-pressed','false');
+ });
  it('permite seleccionar Chile en el mapa y limpiar',()=>{
   render(<App initialData={data}/>);count(albumCount());
   const chile=screen.getByRole('button',{name:'Chile'});fireEvent.click(chile);count(albumCount('CL'));expect(chile).toHaveAttribute('aria-pressed','true');

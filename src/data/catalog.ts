@@ -68,7 +68,7 @@ export function validateIndex(envelope:IndexEnvelope,manifest:Manifest):IndexEnv
  const covers=coverRefs(envelope.covers);
  assure(Object.keys(covers).length===Object.keys(envelope.covers).length&&Object.keys(covers).every(id=>albums.has(id)),'Referencia de portada inválida.');
  const cov=coverage(c);
- assure(cov.albums===manifest.coverage.albums&&cov.artists===manifest.coverage.artists&&cov.albumCountry===manifest.coverage.albumCountry&&cov.tracklists===manifest.coverage.tracklists,'Cobertura del índice incoherente.');
+ assure(cov.albums===manifest.coverage.albums&&cov.artists===manifest.coverage.artists&&cov.albumCountry===manifest.coverage.albumCountry&&cov.countries.length===manifest.coverage.countries&&cov.tracklists===manifest.coverage.tracklists,'Cobertura del índice incoherente.');
  return envelope;
 }
 export function memoryDetails(c:Catalog):Details{

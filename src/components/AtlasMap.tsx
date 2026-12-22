@@ -12,8 +12,9 @@ export function AtlasMap({model,selected,resultLabel,onCountry,onClear,onList,on
  const suppressUntil=useRef(0);const svg=useRef<SVGSVGElement>(null);
  function zoomTo(next:number){setView(v=>{const z=Math.min(4,Math.max(1,next));if(z===1)return initial;const scale=z/v.zoom;return clamp({zoom:z,x:500-(500-v.x)*scale,y:232.5-(232.5-v.y)*scale});});}
  function click(code:string){if(Date.now()>=suppressUntil.current)onCountry(code);}
- const countryHint=(name:string,code:string)=>name+' · '+(model.countryCounts.get(code)?model.countryCounts.get(code)+' álbumes':'Sin catálogo aún');
- function pointerDown(e:ReactPointerEvent<SVGSVGElement>){if(view.zoom<=1||e.button!==0)return;dragging.current={clientX:e.clientX,clientY:e.clientY,x:view.x,y:view.y,zoom:view.zoom,ratio:1000/(svg.current?.getBoundingClientRect().width||1000),pid:e.pointerId,moved:false};}
+ const countryHint=(name:string,code:string)=>{const n=model.countryCounts.get(code)??0;return name+' · '+(n?n+(n===1?' álbum':' álbumes'):'Sin catálogo aún');};
+ function keyboard(e:React.KeyboardEvent,code:string){if(e.key==='Enter'||e.key===' '){e.preventDefault();onCountry(code);}}
+ function pointerDown(e:ReactPointerEvent<SVGSVGElement>){if(view.zoom<=1||e.button!==0)return;dragging.current={clientX:e.clientX,clientY:e.clientY,x:view.x,y:view.y,zoom:view.zoom,ratio:(()=>{const m=svg.current?.getScreenCTM?.();const scale=m?Math.hypot(m.a,m.b):0;return scale?1/scale:1000/(svg.current?.getBoundingClientRect().width||1000);})(),pid:e.pointerId,moved:false};}
  function pointerMove(e:ReactPointerEvent<SVGSVGElement>){const d=dragging.current;if(!d||e.pointerId!==d.pid)return;const dx=e.clientX-d.clientX,dy=e.clientY-d.clientY;if(Math.abs(dx)+Math.abs(dy)>4)d.moved=true;if(d.moved){setView(clamp({zoom:d.zoom,x:d.x+dx*d.ratio,y:d.y+dy*d.ratio}));}}
  function pointerEnd(){if(dragging.current?.moved)suppressUntil.current=Date.now()+80;dragging.current=null;}
  return <div className="map-panel">
@@ -24,11 +25,11 @@ export function AtlasMap({model,selected,resultLabel,onCountry,onClear,onList,on
      <g className="graticule" aria-hidden="true">{model.map.graticule.map((d,i)=><path key={i} d={d}/>)}</g>
      <g>{model.map.countries.map(c=>{
       const hasData=!!model.countryCounts.get(c.code),active=selected.includes(c.code);
-      return <path key={c.code} d={c.path} data-code={c.code} className={`country${hasData?' has-data':''}${active?' selected':''}`} fillRule="evenodd" role="button" aria-label={c.name} aria-pressed={active} tabIndex={hasData?0:-1} onClick={()=>click(c.code)} onPointerEnter={()=>setHint(countryHint(c.name,c.code))} onPointerLeave={()=>setHint(null)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onCountry(c.code);}}}><title>{c.name} · {model.countryCounts.get(c.code)??0} álbumes</title></path>;
+      return <path key={c.code} d={c.path} data-code={c.code} className={`country${hasData?' has-data':''}${active?' selected':''}`} fillRule="evenodd" role={hasData?undefined:'button'} aria-label={hasData?undefined:c.name} aria-pressed={hasData?undefined:active} aria-hidden={hasData?true:undefined} tabIndex={hasData?undefined:-1} onClick={()=>click(c.code)} onPointerEnter={()=>setHint(countryHint(c.name,c.code))} onPointerLeave={()=>setHint(null)} onKeyDown={e=>keyboard(e,c.code)}><title>{countryHint(c.name,c.code)}</title></path>;
      })}</g>
      <g>{model.map.countries.filter(c=>model.countryCounts.get(c.code)).map(c=>{
       const [dx,dy,alignment]=offsets[c.code]??[9,-8,'start'];
-      return <g key={c.code} className={'marker'+(selected.includes(c.code)?' selected':'')} data-code={c.code} transform={`translate(${c.anchor[0]} ${c.anchor[1]})`} aria-hidden="true" onClick={()=>click(c.code)} onPointerEnter={()=>setHint(countryHint(c.name,c.code))} onPointerLeave={()=>setHint(null)}><circle r="5.5"/><text x={dx} y={dy} textAnchor={alignment}>{c.name}</text></g>;
+      return <g key={c.code} className={'marker'+(selected.includes(c.code)?' selected':'')} data-code={c.code} transform={`translate(${c.anchor[0]} ${c.anchor[1]})`} onClick={()=>click(c.code)} onPointerEnter={()=>setHint(countryHint(c.name,c.code))} onPointerLeave={()=>setHint(null)}><circle className="marker-target" r="9" role="button" aria-label={c.name} aria-pressed={selected.includes(c.code)} tabIndex={0} onKeyDown={e=>keyboard(e,c.code)}><title>{countryHint(c.name,c.code)}</title></circle><circle className="marker-dot" r="5.5" aria-hidden="true"/><text aria-hidden="true" x={dx} y={dy} textAnchor={alignment}>{c.name}</text></g>;
      })}</g>
     </g>
    </svg>

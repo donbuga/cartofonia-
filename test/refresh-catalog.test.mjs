@@ -64,3 +64,45 @@ test('edición de otro grupo, bootleg y lista incompleta no se publican',async()
  const {client,now}=harness(url=>url.includes('release-group=')?response(200,{releases:[{...bad,'release-group':{id:x.target.id},status:'Bootleg'},{...bad,'release-group':{id:x.target.id},media:[{position:1,'track-count':2,tracks:[{position:1,title:'Incompleta'}]}]}]}):response(200,bad));
  const r=await refresh(x,{client,now});assert.equal(r.added,0);assert.equal(x.queue.jobs[x.target.id].status,'not-found');assert.equal(x.target.tracks.length,0);
 });
+test('prioriza la edición oficial documentada aunque no tenga portada',async()=>{
+ const x=data(),releaseId='33333333-3333-4333-8333-333333333333';
+ delete x.covers[x.target.id];
+ x.target.acquisition={primaryType:'Album',secondaryTypes:[],officialReleaseId:releaseId,officialReleaseSource:'https://musicbrainz.org/release/'+releaseId,verifiedAt:'2026-12-21'};
+ const paths=[];
+ const h=harness(url=>{paths.push(url);return response(200,release(x.target,'https://coverartarchive.org/release/'+releaseId+'/front-250'));});
+ const result=await refresh(x,h);
+ assert.equal(result.added,1);assert.equal(paths.length,1);assert.match(paths[0],new RegExp('/release/'+releaseId+'\\?'));assert.equal(x.target.trackEdition.releaseId,releaseId);
+});
+test('recorre páginas cortas de ediciones sin inventar ausencia de canciones ni repetir portada',async()=>{
+ const x=data(),old=prepareStore(x).manifest.snapshotId,paths=[];
+ const valid=release(x.target,x.covers[x.target.id]);
+ const h=harness(url=>{paths.push(url);
+  if(url.includes('/release/'))return response(404,{});
+  return url.includes('offset=0')?response(200,{'release-count':2,releases:[{...valid,status:'Bootleg'}]}):response(200,{'release-count':2,releases:[valid]});
+ });
+ const result=await refresh(x,{...h,maxJobs:1});assert.equal(result.added,0);assert.equal(x.queue.jobs[x.target.id].status,'pending');assert.equal(x.queue.jobs[x.target.id].releaseOffset,1);assert.equal(prepareStore(x).manifest.snapshotId,old);
+ const next=await refresh(x,{...h,maxJobs:1});assert.equal(next.added,1);assert.equal(paths.length,3);assert.match(paths[2],/limit=5&offset=1/);assert.equal(x.queue.jobs[x.target.id].releaseOffset,undefined);
+});
+test('diagnóstico distingue JSON inválido, timeout, forma inválida y estado HTTP por endpoint',async()=>{
+ let calls=0;const h=harness(()=>{
+  calls++;if(calls===1)throw new DOMException('timeout','TimeoutError');
+  if(calls===2)return {...response(200,{}),json:async()=>{throw new SyntaxError('JSON');}};
+  if(calls===3)return response(200,{});
+  return response(503,{});
+ });
+ await assert.rejects(()=>h.client.request('artist/example'),/timeout/);
+ await assert.rejects(()=>h.client.request('release-group?artist=example'),/invalid-json/);
+ await assert.rejects(()=>h.client.request('release?release-group=example',v=>Array.isArray(v.releases)),/incompleta/);
+ await assert.rejects(()=>h.client.request('release/example'),/503/);
+ assert.equal(h.client.diagnostics['artist-lookup'].errors.timeout,1);
+ assert.equal(h.client.diagnostics.discography.errors['invalid-json'],1);
+ assert.equal(h.client.diagnostics['release-browse'].errors['invalid-shape'],1);
+ assert.equal(h.client.diagnostics['release-lookup'].errors['http-503'],1);
+});
+test('429 pausa la fuente inmediatamente y no cambia información musical',async()=>{
+ const x=data(),before=prepareStore(x).manifest.snapshotId,h=harness(()=>response(429,{},'7200'));
+ await refresh(x,h);assert.equal(h.client.requests,1);assert.equal(x.queue.provider.blocked,false);
+ assert.ok(Date.parse(x.queue.provider.nextEligibleAt)>=now0+7200000);
+ assert.equal(prepareStore(x).manifest.snapshotId,before);
+ await refresh(x,h);assert.equal(h.client.requests,1);
+});
