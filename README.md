@@ -1,4 +1,4 @@
-# Cartofonía · MVP v0.6.4
+# Cartofonía · MVP v0.6.5
 
 Atlas editorial de descubrimiento musical. React + TypeScript + Vite. Sin reproducción, búsqueda directa de música, login, base de datos remota ni claves de API.
 
@@ -89,3 +89,10 @@ Se alternan lotes de listas pendientes y expansión de álbumes, priorizando can
 Los países con catálogo tienen un marcador accesible con un área de pulsación independiente del polígono; las superficies geográficas y la lista de países siguen disponibles. La cobertura de países cuenta solo orígenes confirmados que aparecen en álbumes con créditos completos.
 
 [Diagnóstico y criterios de esta iteración](docs/ADQUISICION-v0.6.4.md).
+
+## Fuentes complementarias (v0.6.5)
+
+- **Wikidata**: consulta por lotes de hasta 16 álbumes con canción pendiente o grupos en cola. Un ID de edición inequívoco se usa como pista para una consulta directa a MusicBrainz; no acredita por sí solo una edición oficial.
+- Una lista de canciones estructurada en Wikidata se puede publicar sin usar MusicBrainz en ese lote únicamente si la edición oficial ya se había verificado, la entidad de edición es distinta del grupo y coinciden identidad, número de canciones y posiciones consecutivas. Se muestra la fuente real; no se deducen discos, duraciones ni idiomas.
+- Si Wikidata no tiene datos suficientes, sigue el flujo MusicBrainz. El circuito abre antes si al menos 50 % de 6 o más peticiones recientes fallan; cada proveedor respeta sus propias pausas.
+- [Estudio y criterios de integración](docs/FUENTES-v0.6.5.md).

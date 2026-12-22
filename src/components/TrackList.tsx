@@ -22,7 +22,7 @@ export function TrackList({album}:{album:Album}){
  const source=album.trackSource?safeUrl(album.trackSource):null;
  const edition=album.trackEdition;
  return <div className="album-tracks">
-  <p className="tracklist-summary">{album.tracks.length} {album.tracks.length===1?'canción':'canciones'}{edition?' · Edición '+(edition.date?edition.date:'sin fecha'):''}{source&&<> · <a href={source} target="_blank" rel="noopener noreferrer">{edition?'MusicBrainz':'Fuente de la lista'} ↗</a></>}</p>
+  <p className="tracklist-summary">{album.tracks.length} {album.tracks.length===1?'canción':'canciones'}{edition?' · Edición '+(edition.date?edition.date:'sin fecha'):''}{source&&<> · <a href={source} target="_blank" rel="noopener noreferrer">{edition?.provider==='wikidata'?'Wikidata':edition?'MusicBrainz':'Fuente de la lista'} ↗</a></>}</p>
   {[...discs.entries()].sort(([a],[b])=>a-b).map(([disc,tracks])=><div className="track-disc" key={disc}>{discs.size>1&&<h4>Disco {disc}</h4>}
    <ol className="track-list" aria-label={discs.size>1?'Canciones del disco '+disc:'Canciones del álbum'}>{[...tracks].sort((a,b)=>a.position-b.position).map((t,i)=><li key={t.position+':'+i}>
     <span className="track-number" aria-hidden="true">{t.number??t.position}</span><span className="track-title">{t.title}</span>{t.durationMs!=null&&<span className="track-duration">{duration(t.durationMs)}</span>}

@@ -187,7 +187,16 @@ export async function expandCatalog(data,{client=new MusicBrainzClient(),wd=new 
       else{a.artist=normalized;a.stage='discography';}
      }else if(g){
       const offset=g.releaseOffset??0;
-      const r=await client.request('release?release-group='+g.id+'&limit=5&offset='+offset+'&status=official&inc=recordings+release-groups+artist-credits&fmt=json',v=>Array.isArray(v?.releases));
+      let r;
+      if(g.editionHint){
+       const hint=g.editionHint;
+       try{
+        const edition=await client.request('release/'+hint.releaseId+'?inc=recordings+release-groups+artist-credits&fmt=json',v=>v?.id===hint.releaseId);
+        if(officialRelease([edition],g))r={releases:[edition]};
+       }catch(err){if(err.status!==404)throw err;}
+       delete g.editionHint;
+      }
+      r??=await client.request('release?release-group='+g.id+'&limit=5&offset='+offset+'&status=official&inc=recordings+release-groups+artist-credits&fmt=json',v=>Array.isArray(v?.releases));
       const official=officialRelease(r.releases,g);
       const artist=data.catalog.artists.find(v=>v.id===a.id)??a.artist;
       if(!official&&r.releases.length&&Number.isInteger(r['release-count'])&&offset+r.releases.length<r['release-count']){g.releaseOffset=offset+r.releases.length;g.reason='Continuar búsqueda de ediciones.';}

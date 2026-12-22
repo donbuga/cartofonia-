@@ -27,6 +27,12 @@ describe('Canciones y búsquedas externas',()=>{
   expect(s).toHaveAttribute('rel','noopener noreferrer');
   expect(screen.getByRole('link',{name:'Fuente de la lista ↗'})).toBeVisible();
  });
+ it('identifica Wikidata como fuente real de una lista y mantiene búsquedas por pista',()=>{
+  const album:Album={...existing,tracks:[{position:1,title:'Pista de prueba'}],trackSource:'https://www.wikidata.org/wiki/Q2',trackEdition:{releaseId:'00000000-0000-0000-0000-000000000001',title:existing.title,date:'',provider:'wikidata',wikidataId:'Q2'}};
+  render(<TrackList album={album}/>);
+  expect(screen.getByRole('link',{name:'Wikidata ↗'})).toHaveAttribute('href',album.trackSource);
+  expect(screen.getByRole('link',{name:'Buscar Pista de prueba en YouTube Music'})).toBeVisible();
+ });
  it('muestra discos, número y duración de pistas; usa el crédito de cada canción',()=>{
   const album:Album={...existing,tracks:[{position:1,disc:1,number:'A1',title:'Día & noche',durationMs:185000,artistCredit:'Artista invitado'},{position:1,disc:2,title:'Otra'}],trackSource:'https://musicbrainz.org/release/00000000-0000-0000-0000-000000000001',trackEdition:{releaseId:'00000000-0000-0000-0000-000000000001',title:existing.title,date:'1971'}};
   render(<TrackList album={album}/>);

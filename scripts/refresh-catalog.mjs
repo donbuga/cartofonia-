@@ -6,7 +6,8 @@ import {resolve} from 'node:path';
 
 import {MusicBrainzClient,HttpError,StopError} from './provider-client.mjs';
 export {MusicBrainzClient,HttpError,StopError,retryAfter} from './provider-client.mjs';
-import {expandCatalog} from './expand-catalog.mjs';
+import {expandCatalog,ensureExpansion} from './expand-catalog.mjs';
+import {discoverEditions} from './wikidata-editions.mjs';
 const HOUR=3600000,DAY=24*HOUR;
 const iso=ms=>new Date(ms).toISOString();
 const due=(date,now)=>!date||Date.parse(date)<=now;
@@ -15,11 +16,11 @@ const RELEASE_PAGE=5;
 export async function getTracklist(album,covers,client,job={}) {
  const offset=job.releaseOffset??0;
  // Prefer the already verified edition, even when it has no cover.
- if(offset===0)for(const id of new Set([album.acquisition?.officialReleaseId,coverRelease(covers[album.id])].filter(Boolean))){
+ if(offset===0||job.editionHint)for(const id of new Set([...(offset===0?[album.acquisition?.officialReleaseId]:[]),job.editionHint?.releaseId,...(offset===0?[coverRelease(covers[album.id])]:[])].filter(Boolean))){
   try{
    const r=await client.request('release/'+id+'?inc=recordings+release-groups+artist-credits&fmt=json',v=>v&&v.id===id);
-   const t=normalizeRelease(r,album.id,album.artistCredit);if(t)return t;
-  }catch(e){if(e.status!==404)throw e;}
+   const t=normalizeRelease(r,album.id,album.artistCredit);if(job.editionHint?.releaseId===id)delete job.editionHint;if(t)return t;
+  }catch(e){if(e.status!==404)throw e;if(job.editionHint?.releaseId===id)delete job.editionHint;}
  }
  try{
   const r=await client.request('release?release-group='+album.id+'&limit='+RELEASE_PAGE+'&offset='+offset+'&status=official&inc=recordings+release-groups+artist-credits&fmt=json',v=>Array.isArray(v?.releases));
@@ -49,7 +50,7 @@ export async function refresh(data,{client=new MusicBrainzClient(),now=Date.now,
   try{entry=await getTracklist(a,covers,client,j);}catch(e){if(e instanceof StopError){reason=e.message;break;}if(!(e instanceof HttpError))throw e;err=e;}
   attempted++;j.attempts++;j.lastAttemptAt=iso(now());
   if(entry?.nextReleaseOffset){j.releaseOffset=entry.nextReleaseOffset;j.status='pending';j.nextAttemptAt=null;j.reason='Continuar búsqueda de ediciones oficiales.';}
-  else if(entry){Object.assign(a,entry);j.status='done';j.nextAttemptAt=null;j.reason=null;delete j.releaseOffset;added++;}
+  else if(entry){Object.assign(a,entry);j.status='done';j.nextAttemptAt=null;j.reason=null;delete j.releaseOffset;delete j.editionHint;added++;}
   else if(err){
    j.status=err.status===403?'blocked':'retry';j.reason=err.message;
    j.nextAttemptAt=iso(Math.max(now()+Math.min(14*DAY,18*HOUR*2**Math.min(j.attempts-1,5)),err.retryAt??0));
@@ -71,7 +72,11 @@ export async function refresh(data,{client=new MusicBrainzClient(),now=Date.now,
 export async function acquire(data,{client=new MusicBrainzClient(),now=Date.now,maxJobs=100,checkpoint=async()=>{},resume=false,...options}={}){
  // Expired cooldowns may be cleared; an explicit access denial never is.
  if(!data.queue.provider.blocked&&data.queue.provider.nextEligibleAt&&due(data.queue.provider.nextEligibleAt,now()))data.queue.provider={blocked:false,nextEligibleAt:null,reason:null};
- const discovered=await expandCatalog(data,{client,now,maxJobs,maxSteps:0,checkpoint,resume,...options});
+ const countries=options.countries??await readJson(new URL('../data/expansion-countries.json',import.meta.url));
+ ensureExpansion(data,countries);
+ const wd=options.wd??new MusicBrainzClient({baseUrl:'https://query.wikidata.org/sparql',providerName:'Wikidata',intervalMs:2000,maxRequests:4,budgetMs:90000});
+ const alternate=await discoverEditions(data,{wd,now,maxJobs});
+ const discovered=await expandCatalog(data,{client,now,maxJobs,maxSteps:0,checkpoint,resume,...options,countries,wd});
  const totals={added:0,attempted:0,reason:null};
  const expansion={...discovered};
  const counters=['editorialAdded','candidatesAdded','artistsAdded','albumsAdded','review','steps'];
@@ -102,7 +107,7 @@ export async function acquire(data,{client=new MusicBrainzClient(),now=Date.now,
  if(client.stopReason)totals.reason=client.stopReason;
  if(trackLeft===trackBudget&&expLeft===expBudget&&data.queue.provider.reason)totals.reason=data.queue.provider.reason;
  expansion.requests.musicbrainz=client.requests;expansion.providerErrors.musicbrainz=client.errors;
- return {...totals,requests:client.requests,errors:client.errors,expansion,diagnostics:client.diagnostics,nextLane:data.queue.acquisition?.nextLane??lane};
+ return {...totals,added:totals.added+alternate.tracklists,alternative:alternate,requests:client.requests,errors:client.errors,expansion,diagnostics:client.diagnostics,nextLane:data.queue.acquisition?.nextLane??lane};
 }
 
 export async function main(){

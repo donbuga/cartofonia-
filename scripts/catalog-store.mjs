@@ -27,11 +27,13 @@ export function validateTrackData(a){
  ensure(https(a.trackSource),'Lista sin fuente HTTPS: '+a.id);
  if(a.trackEdition){
   const e=a.trackEdition;
-  ensure(MBID.test(e.releaseId)&&a.trackSource==='https://musicbrainz.org/release/'+e.releaseId&&text(e.title)&&typeof e.date==='string','Edición inválida: '+a.id);
+  const wd=e.provider==='wikidata';
+  ensure(MBID.test(e.releaseId)&&text(e.title)&&typeof e.date==='string'&&(wd?(/^Q[1-9]\d*$/.test(e.wikidataId)&&a.acquisition?.officialReleaseId===e.releaseId&&a.trackSource==='https://www.wikidata.org/wiki/'+e.wikidataId):(!e.provider&&a.trackSource==='https://musicbrainz.org/release/'+e.releaseId)),'Edición inválida: '+a.id);
+  if(wd)ensure(a.tracks.every((t,i)=>t.position===i+1&&t.disc===undefined),'Orden Wikidata inválido: '+a.id);
  }else ensure(legacy.has(a.id),'Lista sin edición verificable: '+a.id);
  const keys=new Set();
  for(const t of a.tracks){
-  ensure(positive(t.position)&&text(t.title)&&(t.disc===undefined||positive(t.disc))&&(!a.trackEdition||positive(t.disc)),'Pista incompleta: '+a.id);
+  ensure(positive(t.position)&&text(t.title)&&(t.disc===undefined||positive(t.disc))&&(!a.trackEdition||a.trackEdition.provider==='wikidata'||positive(t.disc)),'Pista incompleta: '+a.id);
   ensure(t.durationMs===undefined||positive(t.durationMs),'Duración inválida: '+a.id);
   ensure(t.number===undefined||text(t.number),'Número inválido: '+a.id);
   ensure(t.artistCredit===undefined||text(t.artistCredit),'Crédito de pista inválido: '+a.id);
@@ -83,7 +85,7 @@ export function initialQueue(c){
 export function validateQueue(queue,c){
  ensure(queue?.schemaVersion===1&&queue.provider&&typeof queue.provider.blocked==='boolean'&&when(queue.provider.nextEligibleAt)&&queue.jobs&&typeof queue.jobs==='object'&&!Array.isArray(queue.jobs),'Cola incompatible.');
  ensure(queue.acquisition===undefined||['tracks','expansion'].includes(queue.acquisition.nextLane),'Turno de adquisición inválido.');
- const validOffset=j=>j.releaseOffset===undefined||(Number.isInteger(j.releaseOffset)&&j.releaseOffset>=0);
+ const validOffset=j=>(j.releaseOffset===undefined||(Number.isInteger(j.releaseOffset)&&j.releaseOffset>=0))&&(j.wikidataNext===undefined||when(j.wikidataNext))&&(j.editionHint===undefined||(MBID.test(j.editionHint.releaseId)&&/^Q[1-9]\d*$/.test(j.editionHint.wikidataId)));
  ensure(Object.keys(queue.jobs).length===c.albums.length,'Cola no cubre todos los álbumes.');
  for(const a of c.albums){const j=queue.jobs[a.id];ensure(j?.type==='tracklist'&&j.entityId===a.id&&states.has(j.status)&&Number.isInteger(j.attempts)&&j.attempts>=0&&when(j.lastAttemptAt)&&when(j.nextAttemptAt)&&validOffset(j),'Trabajo inválido: '+a.id);ensure((j.status==='done')===Boolean(a.tracks.length),'Cola y lista incoherentes: '+a.id);}
  if(queue.expansion!==undefined){

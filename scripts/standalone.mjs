@@ -26,5 +26,5 @@ if(jsCount!==1||cssCount!==1)throw Error('No se pudo localizar el bundle único 
 html=html.replace(/<link\b[^>]*rel="icon"[^>]*>/g,'');
 const fontLicenses=['DMMono-OFL.txt','DMSans-OFL.txt','Fraunces-OFL.txt'].map(file=>read(resolve(dir,'fonts',file))).join('\n\n');
 html=html.replace('</html>','<!-- Font licenses:\n'+fontLicenses.replace(/-->/g,'-- >')+'\n-->\n</html>');
-writeFileSync(resolve('Cartofonia-MVP-v0.6.4.html'),html);
+writeFileSync(resolve('Cartofonia-MVP-v0.6.5.html'),html);
 console.log('HTML autónomo creado.');

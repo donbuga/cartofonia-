@@ -16,6 +16,7 @@ on:
       - 'scripts/import-tracklists.mjs'
       - 'scripts/expand-catalog.mjs'
       - 'scripts/provider-client.mjs'
+      - 'scripts/wikidata-editions.mjs'
       - 'scripts/catalog-store.mjs'
       - 'data/expansion-*.json'
 permissions:
@@ -45,7 +46,7 @@ jobs:
         with:
           node-version: '22'
       - name: Pruebas de persistencia y límites (sin API)
-        run: node --test test/import-tracklists.test.mjs test/catalog-store.test.mjs test/refresh-catalog.test.mjs test/expand-catalog.test.mjs
+        run: node --test test/import-tracklists.test.mjs test/catalog-store.test.mjs test/refresh-catalog.test.mjs test/expand-catalog.test.mjs test/wikidata-editions.test.mjs
       - name: Descubrir artistas, validar álbumes y completar canciones
         id: refresh
         env:
