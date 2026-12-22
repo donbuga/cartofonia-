@@ -76,3 +76,20 @@ it('previsualiza coincidencias de cada filtro con los demás criterios activos',
  expect(within(dlg).getByText(n+(n===1?' álbum coincide':' álbumes coinciden')+' con esta selección')).toBeVisible();
  fireEvent.click(within(dlg).getByRole('button',{name:'Ver resultados'}));count(n+(n===1?' álbum':' álbumes'));
 });
+it('permite abrir una ficha por su URL pública y mantiene los filtros al cerrarla',()=>{
+ const album=data.catalog.albums[0];history.replaceState(null,'','/?pais=CL&album='+album.id);render(<App initialData={data}/>);
+ const dlg=screen.getByRole('dialog');expect(within(dlg).getByRole('heading',{name:album.title})).toBeVisible();
+ fireEvent.click(within(dlg).getByRole('button',{name:'Cerrar ficha'}));expect(location.search).toBe('?pais=CL');count(albumCount('CL'));
+});
+it('publica el enlace de la ficha y proporciona una dirección copiable',()=>{
+ render(<App initialData={data}/>);fireEvent.click(document.querySelector<HTMLButtonElement>('#results .album-card')!);
+ expect(new URLSearchParams(location.search).get('album')).toMatch(/^[0-9a-f-]{36}$/);
+ const dlg=screen.getByRole('dialog');fireEvent.click(within(dlg).getByRole('button',{name:/Compartir ficha/}));
+ expect(within(dlg).getByRole('textbox',{name:'Enlace directo a esta ficha'})).toHaveValue(location.origin+location.pathname+'?album='+new URLSearchParams(location.search).get('album'));
+});
+it('el azar no repite álbumes de la selección antes de agotarla',()=>{
+ render(<App initialData={data}/>);fireEvent.click(screen.getByRole('button',{name:'Chile'}));
+ const picks=new Set<string>();
+ for(let i=0;i<3;i++){fireEvent.click(screen.getByRole('button',{name:/Azar con filtros/}));picks.add(new URLSearchParams(location.search).get('album')!);fireEvent.click(within(screen.getByRole('dialog')).getByRole('button',{name:'Cerrar ficha'}));}
+ expect(picks.size).toBe(3);
+});

@@ -1,7 +1,7 @@
 import {useCallback,useEffect,useMemo,useReducer,useRef,useState} from 'react';
 import {loadDataset,type Dataset,type IndexedDataset} from './data/catalog';
-import {discover,eligibleAlbums,orderResults,pageResults,type AlbumSummary,type ArtistSummary} from './domain/engine';
-import {makeModel,newSeed,parseQuery,reducer,resultLabel,serializeQuery,selectionFromFilters,toFilters,PAGE_SIZE,type Dimension,type Model} from './domain/exploration';
+import {eligibleAlbums,orderResults,pageResults,type AlbumSummary,type ArtistSummary} from './domain/engine';
+import {makeModel,newSeed,parseQuery,parseDetailQuery,detailQuery,pickUnseen,randomIndex,reducer,resultLabel,serializeQuery,selectionFromFilters,toFilters,PAGE_SIZE,type Dimension,type Model} from './domain/exploration';
 import {AtlasMap} from './components/AtlasMap';
 import {Showcase} from './components/Showcase';
 import {FilterBar,FilterDialog} from './components/Filters';
@@ -12,7 +12,8 @@ function scrollResults(){document.getElementById('explorar')?.scrollIntoView({bl
 function Brand(){return <a className="brand" href="#inicio" aria-label="Cartofonía, inicio"><span className="brand-mark" aria-hidden="true"><i/><i/><i/></span><span>Cartofonía<span className="brand-dot">.</span></span></a>}
 export function AtlasApp({model}:{model:Model}){
  const [state,dispatch]=useReducer(reducer,model,m=>parseQuery(window.location.search,m));
- const [routeSeed,setRouteSeed]=useState(newSeed),[filter,setFilter]=useState<Dimension|null>(null),[views,setViews]=useState<DetailView[]>([]);
+ const [routeSeed,setRouteSeed]=useState(newSeed),[filter,setFilter]=useState<Dimension|null>(null),[views,setViews]=useState<DetailView[]>(()=>{const linked=parseDetailQuery(window.location.search);return linked?[linked]:[];});
+ const seenRandom=useRef({albums:new Set<string>(),artists:new Set<string>()});
  const current=views.at(-1);
  const collection=useCollection();
  const lastQuery=useRef(window.location.search);
@@ -29,19 +30,25 @@ export function AtlasApp({model}:{model:Model}){
  const openAbout=()=>open({type:'about'});
  useEffect(()=>{
   if(window.location.protocol==='file:')return;
-  const url=window.location.pathname+serializeQuery(state)+window.location.hash;
+  const linked=current?.type==='album'||current?.type==='artist'?current:undefined;
+  const url=window.location.pathname+detailQuery(serializeQuery(state),linked)+window.location.hash;
   if(url!==window.location.pathname+window.location.search+window.location.hash)window.history.replaceState(null,'',url);
   lastQuery.current=window.location.search;
- },[state]);
+ },[state,current]);
  useEffect(()=>{
-  const restore=()=>{if(window.location.search===lastQuery.current)return;lastQuery.current=window.location.search;dispatch({type:'restore',state:parseQuery(window.location.search,model)});setFilter(null);setViews([]);};
+  const restore=()=>{if(window.location.search===lastQuery.current)return;lastQuery.current=window.location.search;dispatch({type:'restore',state:parseQuery(window.location.search,model)});setFilter(null);const linked=parseDetailQuery(window.location.search);setViews(linked?[linked]:[]);};
   window.addEventListener('popstate',restore);return()=>window.removeEventListener('popstate',restore);
  },[model]);
  function random(global:boolean){
-  const f=global?{mode:state.mode}:{...toFilters(state)};
-  const r=discover(model.catalog,{...f,sort:'random',seed:newSeed(),offset:0,limit:1});
-  if(r.mode==='albums'&&r.items[0])openAlbum(r.items[0]);
-  if(r.mode==='artists'&&r.items[0])openArtist(r.items[0].artist);
+  const eligible=global?model.catalog.albums:pool;
+  if(state.mode==='albums'){
+   const picked=pickUnseen(eligible,a=>a.id,seenRandom.current.albums,randomIndex);
+   if(picked)openAlbum(picked);
+  }else{
+   const ids=new Set(eligible.flatMap(a=>a.artistIds)),artists=[...ids].flatMap(id=>{const a=model.artists.get(id);return a?[a]:[];});
+   const picked=pickUnseen(artists,a=>a.id,seenRandom.current.artists,randomIndex);
+   if(picked)openArtist(picked);
+  }
  }
  return <>
   <header className="masthead"><div className="header-inner"><Brand/><nav aria-label="Principal"><a href="#explorar" className="active">Explorar</a><button className="text-button" onClick={openAbout}>Acerca del atlas</button></nav><div className="header-actions"><button className="outline collection-button" aria-label={'Mi bitácora, '+collection.ids.length+(collection.ids.length===1?' álbum guardado':' álbumes guardados')} title="Mi bitácora" onClick={()=>open({type:'collection'})}><BookmarkIcon filled={collection.ids.length>0}/><span className="collection-label">Bitácora</span>{collection.ids.length>0&&<span className="collection-count">{collection.ids.length}</span>}</button><button className="primary surprise-button" aria-label="Sorpréndeme" title="Sorpréndeme" onClick={()=>random(true)}><span className="shuffle-icon" aria-hidden="true">⤨</span><span className="surprise-label">Sorpréndeme</span></button></div></div></header>
@@ -55,7 +62,7 @@ export function AtlasApp({model}:{model:Model}){
     <Results samples={artistSamples} model={model} state={state} result={result} onMode={mode=>dispatch({type:'mode',mode})} onSort={sort=>dispatch({type:'sort',sort})} onRandom={()=>random(false)} onAlbum={openAlbum} onArtist={openArtist} onClear={()=>dispatch({type:'clear'})} onPage={offset=>{dispatch({type:'page',offset});scrollResults();}}/>
    </section>
   </main>
-  <footer className="footer"><div><a href="#inicio" className="footer-brand">Cartofonía.</a><p>Descubrir, no reproducir.</p></div><span>Cartofonía v0.6.9 · Catálogo en expansión</span><button className="text-button" onClick={openAbout}>Fuentes y cobertura</button></footer>
+  <footer className="footer"><div><a href="#inicio" className="footer-brand">Cartofonía.</a><p>Descubrir, no reproducir.</p></div><span>Cartofonía v0.6.10 · Catálogo en expansión</span><button className="text-button" onClick={openAbout}>Fuentes y cobertura</button></footer>
   {filter&&<FilterDialog key={filter} model={model} dimension={filter} selection={state.selection} onDismiss={()=>setFilter(null)} onApply={values=>{dispatch({type:'set',key:filter,values});setFilter(null);scrollResults();}}/>}
   {current&&<DetailDialog model={model} view={current} canBack={views.length>1} onBack={()=>setViews(v=>v.slice(0,-1))} onDismiss={()=>setViews([])} onNavigate={v=>setViews(s=>[...s,v])} collection={collection}/>}
  </>;

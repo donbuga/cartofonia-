@@ -47,3 +47,4 @@ dialog{border:1px solid var(--hair);border-radius:9px;background:var(--paper);co
 @media(max-width:380px){.surprise-label{display:none}.surprise-button{min-width:39px}.header-inner .brand{font-size:26px}}
 .filter-preview{border-top:1px solid var(--hair);margin-top:5px;padding:11px 20px 2px;font-size:13px;font-weight:700;color:var(--green)}
 @media(max-width:560px){.filter-options .option em{display:inline;font-size:11px}.filter-preview{padding-inline:14px}}
+.share-detail{margin-top:3px;min-width:0}.share-button{font-size:12px}.share-field{display:grid;gap:4px;margin-top:3px;font-size:11px;color:var(--muted)}.share-field input{width:100%;min-width:0;font:11px var(--mono);padding:7px;border:1px solid var(--hair);border-radius:4px;background:var(--paper)}

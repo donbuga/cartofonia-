@@ -5,13 +5,25 @@ import {Cover} from './Cover';
 import {Modal} from './Modal';
 import {AlbumCard} from './Results';
 import {AlbumSearchLinks,TrackList} from './TrackList';
-import {PAGE_SIZE} from '../domain/exploration';
+import {PAGE_SIZE,detailQuery} from '../domain/exploration';
 import type {useCollection} from '../domain/collection';
 export type DetailView={type:'album';id:string}|{type:'artist';id:string}|{type:'about'}|{type:'collection'};
 type Collection=ReturnType<typeof useCollection>;
 export function BookmarkIcon({filled=false}:{filled?:boolean}){return <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill={filled?'currentColor':'none'} stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M6 4h12v16l-6-4-6 4z"/></svg>;}
 function External({url,children,className}:{url:string;children:ReactNode;className?:string}){
  const safe=safeUrl(url);return safe?<a href={safe} target="_blank" rel="noopener noreferrer" className={className}>{children}</a>:null;
+}
+function ShareDetail({type,id}:{type:'album'|'artist';id:string}){
+ const [visible,setVisible]=useState(false),[copied,setCopied]=useState(false);
+ // Links are canonical on the public host; local standalone files use it too.
+ const base=window.location.protocol==='https:'||window.location.protocol==='http:'?window.location.origin+window.location.pathname:'https://donbuga.github.io/cartofonia-/';
+ const url=base+detailQuery('',{type,id});
+ async function share(){
+  setVisible(true);setCopied(false);
+  try{if(navigator.share){await navigator.share({title:'Cartofonía',url});return;}}catch(e){if(e instanceof Error&&e.name==='AbortError')return;}
+  try{if(!navigator.clipboard?.writeText)return;await navigator.clipboard.writeText(url);setCopied(true);}catch{/* The selectable URL is always visible. */}
+ }
+ return <div className="share-detail"><button className="text-button share-button" onClick={()=>void share()}>Compartir ficha ↗</button>{visible&&<div className="share-field"><label htmlFor="detail-share-url">{copied?'Enlace copiado':'Enlace directo a esta ficha'}</label><input id="detail-share-url" readOnly value={url} onFocus={e=>e.currentTarget.select()}/></div>}</div>;
 }
 function Meta({rows}:{rows:[string,string][]}){
  return <dl className="detail-meta">{rows.map(([k,v])=><div key={k} className="meta-row"><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
@@ -25,7 +37,7 @@ function AlbumDetail({a,model,onArtist,collection}:{a:Album;model:Model;onArtist
  const instrument=a.instrumental==='confirmed'?'Exclusivamente instrumental':a.instrumental==='not-instrumental'?'Contiene voz cantada':a.instrumental==='mixed'?'Mixto':'Sin confirmar';
  const refs:[string,string][]=[['Ficha MusicBrainz',a.source],['Año / metadatos',a.dateSource],...(a.acquisition?[['Edición oficial verificada',a.acquisition.officialReleaseSource] as [string,string]]:[]),...a.genreEvidence.map(v=>['Evidencia de género',v] as [string,string]),...a.languageEvidence.map(v=>['Evidencia de idioma',v] as [string,string]),...a.instrumentalEvidence.map(v=>['Evidencia instrumental',v] as [string,string])];
  return <>
-  <div className="detail-hero"><Cover key={a.id} model={model} album={a}/><div><div className="eyebrow">ÁLBUM</div><h2 id="detail-title">{a.title}</h2><p>{a.artistIds.map(id=>{const artist=model.artists.get(id);return artist?<button key={id} className="text-button detail-artist-link" onClick={()=>onArtist(id)}>{artist.name}</button>:null;})}{!a.artistIds.some(id=>model.artists.has(id))&&a.artistCredit}</p><p>{a.year??'Año desconocido'}</p><button className="outline compact save-album" aria-pressed={saved} onClick={()=>collection.toggle(a.id)}><BookmarkIcon filled={saved}/>{saved?'Guardado en mi bitácora':'Guardar en mi bitácora'}</button>{collection.error&&<p className="storage-warning" role="alert">{collection.error}</p>}</div></div>
+  <div className="detail-hero"><Cover key={a.id} model={model} album={a}/><div><div className="eyebrow">ÁLBUM</div><h2 id="detail-title">{a.title}</h2><p>{a.artistIds.map(id=>{const artist=model.artists.get(id);return artist?<button key={id} className="text-button detail-artist-link" onClick={()=>onArtist(id)}>{artist.name}</button>:null;})}{!a.artistIds.some(id=>model.artists.has(id))&&a.artistCredit}</p><p>{a.year??'Año desconocido'}</p><button className="outline compact save-album" aria-pressed={saved} onClick={()=>collection.toggle(a.id)}><BookmarkIcon filled={saved}/>{saved?'Guardado en mi bitácora':'Guardar en mi bitácora'}</button>{collection.error&&<p className="storage-warning" role="alert">{collection.error}</p>}<ShareDetail type="album" id={a.id}/></div></div>
   <Meta rows={[['Origen',countries?countries.map(v=>countryName(model,v)).join(', '):'No confirmado'],['Géneros',a.genres.map(formatGenre).join(', ')||'Sin confirmar'],['Idioma cantado',a.languages.map(l=>langNames[l]??l).join(', ')||'Sin confirmar'],['Instrumental',instrument],['Notoriedad (proxy)',a.artistIds.map(id=>notorietyNames[model.artists.get(id)?.notoriety??'unknown']).join(', ')]]}/>
   {!!a.acquisition?.secondaryTypes.length&&<p className="source-warning">Tipos secundarios: {a.acquisition.secondaryTypes.join(', ')}.</p>}
   {a.enrichment?.albumTypeStatus==='primary-album-secondary-types-unverified'&&<p className="source-warning">Tipo primario álbum; subtipo y edición todavía no verificados.</p>}
@@ -39,7 +51,7 @@ function AlbumDetail({a,model,onArtist,collection}:{a:Album;model:Model;onArtist
 }
 function ArtistDetail({a,model,onAlbum}:{a:Artist;model:Model;onAlbum:(id:string)=>void}){
  const albums=model.discography.get(a.id)??[],sample=albums.find(x=>model.covers[x.id])??albums[0];
- return <><div className="detail-hero"><Cover key={sample?.id??a.id} model={model} album={sample}/><div><div className="eyebrow">ARTISTA</div><h2 id="detail-title">{a.name}</h2><p>{a.countries.map(v=>countryName(model,v)).join(', ')||'Origen no confirmado'} · {a.type}</p></div></div>
+ return <><div className="detail-hero"><Cover key={sample?.id??a.id} model={model} album={sample}/><div><div className="eyebrow">ARTISTA</div><h2 id="detail-title">{a.name}</h2><p>{a.countries.map(v=>countryName(model,v)).join(', ')||'Origen no confirmado'} · {a.type}</p><ShareDetail type="artist" id={a.id}/></div></div>
  <Meta rows={[['Origen',a.originStatus==='confirmed'?a.originEvidence:'Sin confirmar'],['Presencia digital',notorietyNames[a.notoriety]],['Oyentes',a.listenerCount==null?'Sin datos':a.listenerCount.toLocaleString('es-CL')+' en ListenBrainz'],['Álbumes en muestra',String(albums.length)]]}/>
  {a.notorietyReview&&<p className="source-warning">{a.notorietyReview.note}</p>}
  <Block title="Discografía en Cartofonía"><div className="detail-grid">{albums.map(album=><AlbumCard key={album.id} album={album} model={model} onOpen={()=>onAlbum(album.id)}/>)}</div></Block>
@@ -50,7 +62,7 @@ function About({model}:{model:Model}){
  return <div className="about"><h2 id="detail-title">Acerca de Cartofonía</h2><p>Un atlas musical para descubrir álbumes y artistas por países, décadas, géneros, idiomas y azar, sin reproducir audio ni ordenar por conveniencia comercial.</p>
  <h3>Cobertura del catálogo</h3><p>{stats.albums} álbumes, {stats.artists} artistas, {stats.countries.length} países con catálogo. {stats.language} álbumes tienen idioma cantado documentado, {stats.instrumentalConfirmed} se clasifican como instrumentales y {stats.tracklists} tienen lista de canciones documentada. Los datos desconocidos no generan coincidencias con filtros positivos.</p>
  <p>Instantánea del catálogo: {model.catalog.date}. La presencia digital es experimental y no certifica fama.</p>
- <h3>Datos y licencias</h3><p>Cartografía de Natural Earth (dominio público). MusicBrainz, ListenBrainz y Wikidata aportan metadatos. Cover Art Archive se consulta remotamente; las portadas conservan sus derechos y pueden no estar disponibles.</p><div className="external-links">{[['MusicBrainz','https://musicbrainz.org/'],['ListenBrainz','https://listenbrainz.org/'],['Wikidata','https://www.wikidata.org/'],['Natural Earth','https://www.naturalearthdata.com/about/terms-of-use/'],['Cover Art Archive','https://coverartarchive.org/']].map(([t,u])=><External key={t} url={u}>{t} ↗</External>)}</div><p>Cartofonía v0.6.9 · Catálogo en expansión.</p></div>;
+ <h3>Datos y licencias</h3><p>Cartografía de Natural Earth (dominio público). MusicBrainz, ListenBrainz y Wikidata aportan metadatos. Cover Art Archive se consulta remotamente; las portadas conservan sus derechos y pueden no estar disponibles.</p><div className="external-links">{[['MusicBrainz','https://musicbrainz.org/'],['ListenBrainz','https://listenbrainz.org/'],['Wikidata','https://www.wikidata.org/'],['Natural Earth','https://www.naturalearthdata.com/about/terms-of-use/'],['Cover Art Archive','https://coverartarchive.org/']].map(([t,u])=><External key={t} url={u}>{t} ↗</External>)}</div><p>Cartofonía v0.6.10 · Catálogo en expansión.</p></div>;
 }
 function DetailContent({view,model,onNavigate,collection}:{view:Extract<DetailView,{type:'album'|'artist'}>;model:Model;onNavigate:(v:DetailView)=>void;collection:Collection}){
  const summary=view.type==='album'?model.albums.get(view.id):model.artists.get(view.id);

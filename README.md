@@ -1,4 +1,4 @@
-# Cartofonía · MVP v0.6.9
+# Cartofonía · MVP v0.6.10
 
 Atlas editorial de descubrimiento musical. React + TypeScript + Vite. Sin reproducción, búsqueda directa de música, login, base de datos remota ni claves de API.
 
@@ -118,3 +118,8 @@ Los países con catálogo tienen un marcador accesible con un área de pulsació
 
 - Contraste semanal de candidatos con origen ya documentado en Wikidata, mediante bloques verificables de MusicBrainz, sin utilizar su API.
 - [Criterios, presupuesto y limitaciones](docs/ARTISTAS-v0.6.9.md).
+
+## Compartir y azar sin repetición (v0.6.10)
+
+- Enlaces directos a álbumes y artistas a partir de su identificador estable, con opción de compartir desde sus fichas.
+- El azar global y con filtros evita repeticiones dentro del conjunto disponible durante la visita. No emplea información de escucha ni popularidad.

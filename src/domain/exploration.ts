@@ -90,3 +90,36 @@ export function serializeQuery(s:ExploreState):string{
 export function resultLabel(total:number,mode:Mode){return total+' '+(mode==='albums'?(total===1?'álbum':'álbumes'):(total===1?'artista':'artistas'))}
 export function eligibleArtistAlbums(c:CatalogIndex,s:ExploreState,id:string){return eligibleAlbums(c,toFilters(s)).filter(a=>a.artistIds.includes(id));}
 export function safeUrl(url:string):string|null {try{const u=new URL(url);return u.protocol==='https:'?u.href:null;}catch{return null;}}
+
+
+// Keep album/artist links separate from the filter query. No search by name.
+export type LinkedDetail={type:'album'|'artist';id:string};
+const entityId=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
+export function parseDetailQuery(search:string):LinkedDetail|undefined{
+ const q=new URLSearchParams(search),album=q.get('album'),artist=q.get('artista');
+ if(album&&entityId.test(album)&&!artist)return {type:'album',id:album};
+ if(artist&&entityId.test(artist)&&!album)return {type:'artist',id:artist};
+ return undefined;
+}
+export function detailQuery(search:string,view?:LinkedDetail):string{
+ const q=new URLSearchParams(search);q.delete('album');q.delete('artista');
+ if(view&&entityId.test(view.id))q.set(view.type==='album'?'album':'artista',view.id);
+ return q.size?'?'+q.toString():'';
+}
+export function pickUnseen<T>(items:T[],getId:(item:T)=>string,seen:Set<string>,choose:(length:number)=>number):T|undefined{
+ if(!items.length)return;
+ let available=items.filter(item=>!seen.has(getId(item)));
+ // Once every eligible record was shown, reset only this pool.
+ if(!available.length){for(const item of items)seen.delete(getId(item));available=items;}
+ const picked=available[choose(available.length)];
+ if(picked!==undefined)seen.add(getId(picked));
+ return picked;
+}
+export function randomIndex(length:number):number{
+ // Rejection sampling keeps the random choice uniform, including long lists.
+ if(length<=1)return 0;
+ if(!globalThis.crypto?.getRandomValues)return Math.floor(Math.random()*length);
+ const buffer=new Uint32Array(1),limit=2**32-(2**32%length);
+ do{globalThis.crypto.getRandomValues(buffer);}while(buffer[0]>=limit);
+ return buffer[0]%length;
+}
