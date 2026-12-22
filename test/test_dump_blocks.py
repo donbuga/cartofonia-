@@ -73,4 +73,30 @@ class TestBlocks(unittest.TestCase):
                 blocks.next_batch(Reader(data,100000),{"bulkCursor":cursor},out,directory)
             with self.assertRaises(ValueError):blocks.next_batch(Reader(data,100),{"artistIds":[ARTIST]},out,directory)
 
+
+class TestArtistBlocks(unittest.TestCase):
+    def test_artist_projection_and_real_archive(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory=Path(tmp)
+            artist={"id":ARTIST,"name":"An artist","type":"Person","country":"CL","begin-area":{"iso-3166-1-codes":["CL"],"private":"ignore"},"relations":[{"type":"wikidata","url":{"resource":"https://www.wikidata.org/wiki/Q1","more":"ignore"}},{"type":"other"}],"genres":[{"name":"not copied"}]}
+            content=(json.dumps(artist)+"\n").encode()
+            path=directory/"input.tar"
+            with tarfile.open(path,"w") as tar:
+                member=tarfile.TarInfo("mbdump/artist");member.size=len(content);tar.addfile(member,io.BytesIO(content))
+            reader=Reader(subprocess.check_output(["xz","--block-size=4096","-c",str(path)]),100000)
+            reader.source=blocks.ROOT+"20261222-001001/artist.tar.xz"
+            out=directory/"out"
+            report=blocks.next_batch(reader,{"artistIds":[ARTIST]},out,directory,"artist",blocks.select_artist)
+            self.assertEqual(report["selected"],1)
+            item=json.loads(out.read_text());self.assertNotIn("genres",item);self.assertNotIn("private",item["begin-area"])
+            self.assertEqual(item["relations"],[{"type":"wikidata","url":{"resource":"https://www.wikidata.org/wiki/Q1"}}])
+    def test_new_snapshot_anchor_uses_approximate_position(self):
+        with tempfile.TemporaryDirectory() as tmp,patch.object(blocks.dump,"MAX_LINE",4096),patch.object(blocks,"MAX_RAW",16384):
+            directory=Path(tmp);data=fixture(directory);out=directory/"out"
+            first=blocks.next_batch(Reader(data,100000),{"artistIds":[ARTIST]},out,directory)
+            current=Reader(data,100000);current.source=blocks.ROOT+"20261223-001001/release.tar.xz"
+            next_report=blocks.next_batch(current,{"artistIds":[ARTIST],"bulkCursor":first["cursor"]},out,directory)
+            self.assertEqual(next_report["startBlock"],first["cursor"]["nextBlock"])
+            self.assertNotEqual(next_report["cursor"]["source"],first["cursor"]["source"])
+
 if __name__=="__main__":unittest.main()

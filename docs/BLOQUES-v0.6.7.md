@@ -11,7 +11,7 @@ Cartofonía recorre el volcado JSON oficial y fechado de lanzamientos por bloque
 - Se admiten flujos XZ únicos, indexados y con comprobación de integridad. Si el formato oficial cambia, la descarga falla de forma segura.
 - Solo se importan ediciones oficiales, álbumes con crédito verificable y listas completas; no se infieren género, idioma, instrumentalidad ni origen. El material copiado se limita a los campos de metadatos CC0. Las portadas son referencias externas.
 - La escritura conserva el catálogo previo, verifica la selección, sus hashes y la cola. Un lote sin coincidencias avanza el cursor sin volver a publicar el mismo catálogo. No sobrescribe listas existentes. Si un lote supera el presupuesto de importación, se debe reducir el rango y volver a ejecutar. Se mantienen los límites de representación por artista/país para privilegiar diversidad.
-- Si un volcado es retirado antes de recorrerlo, el siguiente comienza desde el principio: no se presume que las posiciones en dos archivos sean equivalentes. Los artistas conocidos pueden cambiar entre ejecuciones y no se promete cobertura exhaustiva.
+- Desde v0.6.9, si un volcado es retirado antes de recorrerlo, se elige una posición proporcional como ancla de exploración en el siguiente. Es una muestra aproximada, no una continuación exacta: no se presume que las posiciones en dos archivos sean equivalentes. Los artistas conocidos pueden cambiar entre ejecuciones y no se promete cobertura exhaustiva.
 
 ## Pruebas
 

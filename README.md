@@ -1,4 +1,4 @@
-# Cartofonía · MVP v0.6.8
+# Cartofonía · MVP v0.6.9
 
 Atlas editorial de descubrimiento musical. React + TypeScript + Vite. Sin reproducción, búsqueda directa de música, login, base de datos remota ni claves de API.
 
@@ -113,3 +113,8 @@ Los países con catálogo tienen un marcador accesible con un área de pulsació
 - Guarda y recupera álbumes desde sus fichas en una bitácora local, sin registro ni backend. Las preferencias no afectan el orden de descubrimiento.
 - Cada filtro muestra coincidencias contextuales y un recuento exacto del borrador antes de aplicar. No se relajan los criterios cuando hay cero coincidencias.
 - [Definición y límites de la experiencia](docs/BITACORA-v0.6.8.md).
+
+## Identidades desde el volcado de artistas (v0.6.9)
+
+- Contraste semanal de candidatos con origen ya documentado en Wikidata, mediante bloques verificables de MusicBrainz, sin utilizar su API.
+- [Criterios, presupuesto y limitaciones](docs/ARTISTAS-v0.6.9.md).

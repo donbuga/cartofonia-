@@ -1,0 +1,64 @@
+name: Contrastar artistas desde volcado oficial
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 2 * * 0'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/verify-artist-dump.yml'
+permissions:
+  contents: read
+concurrency:
+  group: cartofonia-catalog-writer
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: catalog-data
+          path: .catalog-data
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Pruebas del importador sin red
+        run: |
+          python3 -m unittest discover -s test -p 'test_dump*.py'
+          node --test test/import-artist-dump.test.mjs test/import-dump.test.mjs test/catalog-store.test.mjs
+      - name: Preparar candidatos con origen ya contrastado
+        id: targets
+        run: |
+          node scripts/import-artist-dump.mjs targets .catalog-data/catalog-store "$RUNNER_TEMP/artist-targets.json"
+          python3 -c 'import json,sys; print("pending="+str(bool(json.load(open(sys.argv[1]))["artistIds"])).lower())' "$RUNNER_TEMP/artist-targets.json" >> "$GITHUB_OUTPUT"
+      - name: Obtener muestra incremental de artistas
+        if: steps.targets.outputs.pending == 'true'
+        run: |
+          python3 scripts/extract-mb-blocks.py --entity artist --source auto --budget-mib 128 --targets "$RUNNER_TEMP/artist-targets.json" --output "$RUNNER_TEMP/artist-selection.ndjson" --report "$RUNNER_TEMP/artist-report.json"
+      - name: Contrastar identidades sin consultar API
+        if: steps.targets.outputs.pending == 'true'
+        run: node scripts/import-artist-dump.mjs apply .catalog-data/catalog-store "$RUNNER_TEMP/artist-selection.ndjson" "$RUNNER_TEMP/artist-report.json"
+      - name: Validar y persistir exclusivamente la cola incremental
+        if: steps.targets.outputs.pending == 'true'
+        run: |
+          node scripts/export-catalog.mjs .catalog-data/catalog-store "$RUNNER_TEMP/catalog-export"
+          cd .catalog-data
+          test "$(git symbolic-ref --short HEAD)" = catalog-data
+          git add -- catalog-store
+          if ! git diff --cached --quiet; then
+            git diff --cached --name-only | while IFS= read -r path; do
+              case "$path" in catalog-store/queue.json|catalog-store/manifest.json) ;; *) exit 1 ;; esac
+            done
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'Contrastar identidades pendientes desde datos MusicBrainz'
+            git push origin HEAD:refs/heads/catalog-data
+          fi

@@ -26,6 +26,7 @@ MAX_RAW = 1536 * MIB
 MAX_BLOCK = 512 * MIB
 ROOT = "https://data.metabrainz.org/pub/musicbrainz/data/json-dumps/"
 INITIAL = ROOT + "20261222-001001/release.tar.xz"
+DUMP_SOURCE = re.compile(r"https://data\.metabrainz\.org/pub/musicbrainz/data/json-dumps/\d{8}-\d{6}/(?:release|artist)\.tar\.xz")
 MAGIC = b"\xfd7zXZ\x00"
 USER_AGENT = "Cartofonia/0.6.7 (https://github.com/donbuga/cartofonia-/issues)"
 
@@ -73,7 +74,7 @@ def make_index(records):
 
 class HTTPRange:
     def __init__(self, source, budget):
-        if not dump.SOURCE.fullmatch(source):
+        if not DUMP_SOURCE.fullmatch(source):
             raise ValueError("Fuente no oficial")
         self.source, self.budget = source, budget
         self.used, self.total, self.validator = 0, None, None
@@ -168,7 +169,7 @@ def decode_block(reader, header, block, out):
     if not decoder.eof or decoder.unused_data or count != block.size:
         raise ValueError("Bloque XZ incompleto o tamaño incorrecto")
 
-def locate_member(reader, header, blocks, temp, cache):
+def locate_member(reader, header, blocks, temp, cache, entity="release"):
     # Only inspect initial complete blocks, never extract TAR paths.
     path = temp/"header.tar"
     with open(path,"wb") as out:
@@ -182,7 +183,7 @@ def locate_member(reader, header, blocks, temp, cache):
             try:
                 with tarfile.open(path,"r|") as tar:
                     for item in tar:
-                        if item.name.lstrip("./") == "mbdump/release" and item.isfile():
+                        if item.name.lstrip("./") == "mbdump/"+entity and item.isfile():
                             end=item.offset_data+item.size
                             if item.size <= 0 or end > blocks[-1].raw+blocks[-1].size:
                                 raise ValueError("Miembro TAR inválido")
@@ -190,7 +191,7 @@ def locate_member(reader, header, blocks, temp, cache):
             except tarfile.ReadError as e:
                 if "unexpected end of data" not in str(e):
                     raise
-    raise ValueError("No se halló la cabecera de mbdump/release en el presupuesto")
+    raise ValueError("No se halló la cabecera del miembro del volcado en el presupuesto")
 
 def copy_block(cache, i, out):
     path,start,size=cache[i]
@@ -226,7 +227,7 @@ def batch_plan(blocks, start, member_start, member_end, budget, cache):
         raise ValueError("No cabe un bloque nuevo más su solapamiento; aumentar presupuesto hasta 256 MiB")
     return first,end
 
-def select_window(path, raw_start, member_start, member_end, owned_start, owned_end, targets, output):
+def select_window(path, raw_start, member_start, member_end, owned_start, owned_end, targets, output, selector=dump.select_line):
     ids,wanted,existing=dump.target_sets(targets)
     stats=dump.selection_stats()
     low=max(raw_start,member_start)
@@ -269,10 +270,10 @@ def select_window(path, raw_start, member_start, member_end, owned_start, owned_
                     raise ValueError("Miembro TAR termina sin línea JSON completa")
                 break
             if pos>owned_start:
-                dump.select_line(line,out,ids,wanted,existing,stats)
+                selector(line,out,ids,wanted,existing,stats)
     return stats
 
-def next_batch(reader,targets,output,temp):
+def next_batch(reader,targets,output,temp,entity="release",selector=dump.select_line):
     header,blocks,index_hash=read_index(reader)
     previous=targets.get("bulkCursor")
     cache={}
@@ -285,9 +286,13 @@ def next_batch(reader,targets,output,temp):
         if not 0<=start<=len(blocks) or not 0<=member_start<member_end<=blocks[-1].raw+blocks[-1].size:
             raise ValueError("Cursor fuera de rango")
     else:
-        member_start,member_end=locate_member(reader,header,blocks,temp,cache)
+        member_start,member_end=locate_member(reader,header,blocks,temp,cache,entity)
         skip=targets.get("bootstrapPrefixBytes",0) if reader.source==INITIAL and not previous else 0
         start=next((i for i,b in enumerate(blocks) if b.raw+b.size>member_start and b.pos+b.length>skip),len(blocks))
+        if previous and not previous["complete"]:
+            anchor=min(len(blocks)-1,previous["nextBlock"]*len(blocks)//previous["totalBlocks"])
+            if blocks[anchor].raw<member_end:
+                start=max(start,anchor)
     first,end=batch_plan(blocks,start,member_start,member_end,reader.budget-reader.used,cache)
     if end==start:
         Path(output).write_bytes(b"")
@@ -301,7 +306,7 @@ def next_batch(reader,targets,output,temp):
                 else:
                     decode_block(reader,header,blocks[i],out)
         stats=select_window(path,blocks[first].raw,member_start,member_end,blocks[start].raw,
-            blocks[end-1].raw+blocks[end-1].size,targets,output)
+            blocks[end-1].raw+blocks[end-1].size,targets,output,selector)
     complete=end==len(blocks) or blocks[end].raw>=member_end
     cursor=dict(source=reader.source,indexSha256=index_hash,fileSize=reader.total,totalBlocks=len(blocks),
                 memberStart=member_start,memberEnd=member_end,nextBlock=end,complete=complete)
@@ -320,14 +325,34 @@ def latest_snapshot(after):
             raise ValueError("Índice de snapshots demasiado grande")
     dates=sorted(set(re.findall(rb'href="(\d{8}-\d{6})/"',raw)),reverse=True)
     for date in dates:
-        candidate=ROOT+date.decode()+"/release.tar.xz"
+        candidate=ROOT+date.decode()+"/"+after.rsplit("/",1)[-1]
         if candidate>after:
             return candidate
     raise ValueError("No hay un snapshot oficial más reciente")
 
+def select_artist(line,out,ids,_wanted,_existing,stats):
+    stats["scanned"]+=1
+    row=json.loads(line)
+    if not isinstance(row,dict):
+        raise ValueError("Entidad de artista inválida")
+    if row.get("id") not in ids:
+        return
+    projected=dump.keys(row,("id","name","type","country"))
+    projected["begin-area"]=dump.keys(row.get("begin-area"),("iso-3166-1-codes",))
+    relations=row.get("relations",[])
+    if not isinstance(relations,list):
+        raise ValueError("Relaciones de artista inválidas")
+    projected["relations"]=[{"type":"wikidata","url":dump.keys(r.get("url"),("resource",))}
+        for r in relations if isinstance(r,dict) and r.get("type")=="wikidata"]
+    encoded=(json.dumps(projected,ensure_ascii=False,separators=(",",":"))+"\n").encode()
+    if stats["selected"]>=dump.MAX_SELECTED or stats["bytesWritten"]+len(encoded)>dump.MAX_OUTPUT:
+        raise ValueError("Selección de artistas fuera de presupuesto")
+    out.write(encoded);stats["selected"]+=1;stats["bytesWritten"]+=len(encoded)
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--source",required=True,help="auto o URL oficial fechada")
+    p.add_argument("--entity",choices=("release","artist"),default="release")
     p.add_argument("--budget-mib",type=int,default=128)
     p.add_argument("--targets",required=True)
     p.add_argument("--output",required=True)
@@ -337,19 +362,22 @@ def main():
         p.error("Presupuesto permitido: 16 a 256 MiB")
     targets=json.loads(Path(args.targets).read_text())
     previous=targets.get("bulkCursor")
-    source=(previous["source"] if previous else INITIAL) if args.source=="auto" else args.source
+    source=(previous["source"] if previous else ROOT+"20261222-001001/"+args.entity+".tar.xz") if args.source=="auto" else args.source
+    if not source.endswith("/"+args.entity+".tar.xz"):
+        p.error("Entidad y fuente no coinciden")
+    selector=select_artist if args.entity=="artist" else dump.select_line
     if args.source=="auto" and previous and previous["complete"]:
         source=latest_snapshot(source)
     with tempfile.TemporaryDirectory(prefix="cartofonia-blocks-") as folder:
         reader=HTTPRange(source,args.budget_mib*MIB)
         try:
-            result=next_batch(reader,targets,args.output,Path(folder))
+            result=next_batch(reader,targets,args.output,Path(folder),args.entity,selector)
         except urllib.error.HTTPError as e:
             if args.source!="auto" or e.code!=404 or reader.used:
                 raise
             source=latest_snapshot(source)
             reader=HTTPRange(source,args.budget_mib*MIB)
-            result=next_batch(reader,targets,args.output,Path(folder))
+            result=next_batch(reader,targets,args.output,Path(folder),args.entity,selector)
         Path(args.report).write_text(json.dumps(result,indent=2)+"\n")
         print(json.dumps(result,indent=2))
 
