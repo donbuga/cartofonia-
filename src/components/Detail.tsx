@@ -1,4 +1,4 @@
-import {useEffect,useRef,type ReactNode} from 'react';
+import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {countriesOf,type Album,type Artist} from '../domain/engine';
 import {countryName,formatGenre,langNames,notorietyNames,safeUrl,type Model} from '../domain/exploration';
 import {Cover} from './Cover';
@@ -33,7 +33,7 @@ function AlbumDetail({a,model,onArtist}:{a:Album;model:Model;onArtist:(id:string
  </>;
 }
 function ArtistDetail({a,model,onAlbum}:{a:Artist;model:Model;onAlbum:(id:string)=>void}){
- const albums=model.catalog.albums.filter(x=>x.artistIds.includes(a.id)),sample=albums.find(x=>model.covers[x.id])??albums[0];
+ const albums=model.discography.get(a.id)??[],sample=albums.find(x=>model.covers[x.id])??albums[0];
  return <><div className="detail-hero"><Cover key={sample?.id??a.id} model={model} album={sample}/><div><div className="eyebrow">ARTISTA</div><h2 id="detail-title">{a.name}</h2><p>{a.countries.map(v=>countryName(model,v)).join(', ')||'Origen no confirmado'} · {a.type}</p></div></div>
  <Meta rows={[['Origen',a.originStatus==='confirmed'?a.originEvidence:'Sin confirmar'],['Presencia digital',notorietyNames[a.notoriety]],['Oyentes',a.listenerCount==null?'Sin datos':a.listenerCount.toLocaleString('es-CL')+' en ListenBrainz'],['Álbumes en muestra',String(albums.length)]]}/>
  {a.notorietyReview&&<p className="source-warning">{a.notorietyReview.note}</p>}
@@ -45,12 +45,28 @@ function About({model}:{model:Model}){
  return <div className="about"><h2 id="detail-title">Acerca de Cartofonía</h2><p>Un atlas musical para descubrir álbumes y artistas por países, décadas, géneros, idiomas y azar, sin reproducir audio ni ordenar por conveniencia comercial.</p>
  <h3>Cobertura del catálogo</h3><p>{stats.albums} álbumes, {stats.artists} artistas, {stats.countries.length} países con catálogo. {stats.language} álbumes tienen idioma cantado documentado, {stats.instrumentalConfirmed} se clasifican como instrumentales y {stats.tracklists} tienen lista de canciones documentada. Los datos desconocidos no generan coincidencias con filtros positivos.</p>
  <p>Instantánea del catálogo: {model.catalog.date}. La presencia digital es experimental y no certifica fama.</p>
- <h3>Datos y licencias</h3><p>Cartografía de Natural Earth (dominio público). MusicBrainz, ListenBrainz y Wikidata aportan metadatos. Cover Art Archive se consulta remotamente; las portadas conservan sus derechos y pueden no estar disponibles.</p><div className="external-links">{[['MusicBrainz','https://musicbrainz.org/'],['ListenBrainz','https://listenbrainz.org/'],['Wikidata','https://www.wikidata.org/'],['Natural Earth','https://www.naturalearthdata.com/about/terms-of-use/'],['Cover Art Archive','https://coverartarchive.org/']].map(([t,u])=><External key={t} url={u}>{t} ↗</External>)}</div><p>Cartofonía v0.6.2 · Catálogo en expansión.</p></div>;
+ <h3>Datos y licencias</h3><p>Cartografía de Natural Earth (dominio público). MusicBrainz, ListenBrainz y Wikidata aportan metadatos. Cover Art Archive se consulta remotamente; las portadas conservan sus derechos y pueden no estar disponibles.</p><div className="external-links">{[['MusicBrainz','https://musicbrainz.org/'],['ListenBrainz','https://listenbrainz.org/'],['Wikidata','https://www.wikidata.org/'],['Natural Earth','https://www.naturalearthdata.com/about/terms-of-use/'],['Cover Art Archive','https://coverartarchive.org/']].map(([t,u])=><External key={t} url={u}>{t} ↗</External>)}</div><p>Cartofonía v0.6.3 · Catálogo en expansión.</p></div>;
+}
+function DetailContent({view,model,onNavigate}:{view:Exclude<DetailView,{type:'about'}>;model:Model;onNavigate:(v:DetailView)=>void}){
+ const summary=view.type==='album'?model.albums.get(view.id):model.artists.get(view.id);
+ const peek=()=>view.type==='album'?model.details.peekAlbum(view.id):model.details.peekArtist(view.id);
+ const [record,setRecord]=useState<Album|Artist|undefined>(peek);
+ const [error,setError]=useState(''),[attempt,setAttempt]=useState(0);
+ useEffect(()=>{
+  if(!summary||record)return;
+  let active=true;
+  const cached=peek();
+  const request=cached?Promise.resolve(cached):view.type==='album'?model.details.album(view.id):model.details.artist(view.id);
+  request.then(value=>{if(active)setRecord(value);},e=>{if(active)setError(e instanceof Error?e.message:'No se pudo cargar la ficha.');});
+  return ()=>{active=false;};
+ },[model,view.id,view.type,attempt,record,summary]);
+ if(record)return view.type==='album'?<AlbumDetail a={record as Album} model={model} onArtist={id=>onNavigate({type:'artist',id})}/>:<ArtistDetail a={record as Artist} model={model} onAlbum={id=>onNavigate({type:'album',id})}/>;
+ const title=summary?('title' in summary?summary.title:summary.name):'Ficha no localizada';
+ return <div className="detail-block"><h2 id="detail-title">{title}</h2>{!summary||error?<><p role="alert">{error||'Esta ficha no está disponible en el catálogo.'}</p>{summary&&<button className="text-button" onClick={()=>{setError('');setAttempt(n=>n+1);}}>Reintentar ficha</button>}{error.includes('Recarga la página')&&<button className="text-button" onClick={()=>window.location.reload()}>Recargar atlas</button>}</>:<p role="status">Cargando ficha…</p>}</div>;
 }
 export function DetailDialog({model,view,canBack,onBack,onDismiss,onNavigate}:{model:Model;view:DetailView;canBack:boolean;onBack:()=>void;onDismiss:()=>void;onNavigate:(v:DetailView)=>void}){
  const top=useRef<HTMLDivElement>(null);useEffect(()=>{top.current?.closest('dialog')?.scrollTo?.(0,0);},[view]);
- const a=view.type==='album'?model.albums.get(view.id):undefined,artist=view.type==='artist'?model.artists.get(view.id):undefined;
  return <Modal labelledBy="detail-title" className="detail-dialog" onDismiss={onDismiss}><div className="detail-top" ref={top}>{canBack&&<button className="text-button" onClick={onBack}>← Volver</button>}<button className="icon-button close" aria-label="Cerrar ficha" onClick={onDismiss}>×</button></div>
-  <div id="detail-body">{a?<AlbumDetail a={a} model={model} onArtist={id=>onNavigate({type:'artist',id})}/>:artist?<ArtistDetail a={artist} model={model} onAlbum={id=>onNavigate({type:'album',id})}/>:<About model={model}/>}</div>
+  <div id="detail-body">{view.type==='about'?<About model={model}/>:<DetailContent key={view.type+':'+view.id} view={view} model={model} onNavigate={onNavigate}/>}</div>
  </Modal>;
 }

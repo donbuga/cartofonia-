@@ -2,7 +2,8 @@ import {describe,it,expect,vi} from 'vitest';
 import {render,screen,fireEvent,within} from '@testing-library/react';
 import {App} from '../src/App';
 import {data} from './fixture';
-import {eligibleAlbums} from '../src/domain/engine';
+import {eligibleAlbums,coverage} from '../src/domain/engine';
+import {encodeIndex,projectCatalog} from '../src/data/projection.mjs';
 import {PAGE_SIZE} from '../src/domain/exploration';
 const albumCount=(country?:string)=>eligibleAlbums(data.catalog,country?{countries:[country]}:{}).length+' álbumes';
 const secondPage='Página 2 de '+Math.ceil(data.catalog.albums.length/PAGE_SIZE);
@@ -49,7 +50,8 @@ describe('Interfaz React',()=>{
  it('propaga un error de carga y permite reintentar',async()=>{
   const stub=vi.spyOn(globalThis,'fetch').mockResolvedValue({ok:false,status:503} as Response);
   render(<App/>);expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos cargar el atlas');
-  stub.mockImplementation(async(url)=>({ok:true,json:async()=>String(url).endsWith('catalog.json')?data.catalog:String(url).endsWith('map.json')?data.map:data.covers}) as Response);
+  const snapshotId='a'.repeat(64),stats=coverage(data.catalog);
+  stub.mockImplementation(async(url)=>({ok:true,json:async()=>String(url).endsWith('snapshot.json')?{schemaVersion:2,snapshotId,coverage:{...stats,countries:stats.countries.length,tracks:data.catalog.albums.reduce((n,a)=>n+a.tracks.length,0)}}:String(url).endsWith('map.json')?data.map:encodeIndex(projectCatalog(data.catalog),data.covers,snapshotId)}) as Response);
   fireEvent.click(screen.getByRole('button',{name:'Reintentar'}));expect(await screen.findByText('El mundo suena distinto.')).toBeVisible();stub.mockRestore();
  });
 });

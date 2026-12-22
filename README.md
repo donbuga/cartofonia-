@@ -1,39 +1,34 @@
-# Cartofonía · MVP v0.6.2
+# Cartofonía · MVP v0.6.3
 
 Atlas editorial de descubrimiento musical. React + TypeScript + Vite. Sin reproducción, búsqueda directa de música, login, base de datos remota ni claves de API.
 
 ## Desarrollo
 
-Requiere Node.js 22.12+ y npm.
+Requiere Node.js 22.12+ y npm. Recupera primero la rama de datos (en un checkout limpio; no subas los JSON exportados a main):
 
 ```sh
+git clone --single-branch --branch catalog-data https://github.com/donbuga/cartofonia-.git .catalog-data
 npm ci
+npm run catalog:export
 npm run dev
 npm test
 npm run build
 npm run preview
 ```
 
-`npm run build:standalone` genera el HTML autónomo, con mapa, catálogo y tipografías integrados. Abre el archivo en un navegador moderno: los filtros funcionan sin servidor, pero las portadas y los enlaces externos necesitan Internet. La URL de filtros compartible está disponible en HTTP/HTTPS, no en el archivo local. El ZIP de producción contiene `index.html`, `assets/`, `data/` y licencias; debe servirse vía HTTP, no abrir su index.html directamente.
+El catálogo versionado en `main/public/data` es el fixture piloto original (2 listas de canciones). Para trabajar exclusivamente sobre esos datos sin clonar la rama de producción, ejecuta `npm run catalog:fixture` antes de iniciar Vite. La publicación de GitHub Pages siempre usa el snapshot verificado de `catalog-data`, nunca ese fixture.
 
-El catálogo versionado en `main/public/data` es el fixture piloto original (2 listas de canciones). Para desarrollar o generar el HTML autónomo con los datos publicados, recupera primero la rama de datos (en un checkout limpio; la exportación modifica los JSON locales, no los subas a main):
+`npm run build:standalone` genera el HTML autónomo, con mapa, catálogo y tipografías integrados. Los filtros funcionan sin servidor, pero las portadas y los enlaces externos necesitan Internet. La URL de filtros compartible está disponible en HTTP/HTTPS, no en el archivo local. El contenido de `dist/` debe servirse vía HTTP.
 
-```sh
-git clone --single-branch --branch catalog-data https://github.com/donbuga/cartofonia-.git .catalog-data
-npm run catalog:export
-npm test
-npm run build
-```
-
-Para restaurar los fixtures de main en local: `git restore public/data/catalog.json public/data/covers.json` y retirar el archivo generado `public/data/snapshot.json`. La rama `catalog-data` es la fuente persistente para producción; no se modifica desde el frontend.
+Para restaurar los fixtures de main: `git restore public/data/catalog.json public/data/covers.json` y ejecutar `npm run catalog:fixture`. La rama `catalog-data` es la fuente persistente para producción; el frontend no la modifica.
 
 ## Arquitectura
 
 - `src/domain/engine.ts`: filtros estrictos, ranking diverso, azar, muestra y cobertura.
 - `src/domain/exploration.ts`: estado tipado, opciones y consulta URL.
-- `src/data/catalog.ts`: carga y validación del snapshot estático.
+- `src/data/catalog.ts`: carga, validación y caché de fichas estáticas por snapshot; `src/data/projection.mjs` comparte el contrato del índice compacto con el exportador.
 - `src/components/`: mapa SVG, vitrina, filtros, resultados, fichas y portadas.
-- `public/data/`: catálogo v0.2 (226 grupos de lanzamiento, 54 artistas, 9 países), geometrías Natural Earth y referencias Cover Art Archive.
+- `public/data/`: fixtures locales y artefactos de exportación, geometrías Natural Earth y referencias Cover Art Archive.
 - `test/`: pruebas sobre catálogo real y comportamiento React.
 - `docs/`: definiciones anteriores y evidencia de cobertura.
 
@@ -59,7 +54,7 @@ Los enlaces exactos de álbum son muy escasos; los enlaces de búsqueda de Spoti
 
 - **`main`**: aplicación, esquema, pruebas y referencia de migración `data/migration-floor.json` (huellas de los 226 álbumes, 54 artistas, 155 listas y 1.783 pistas recuperadas del último artefacto publicado de v0.5). El snapshot no depende de una caché que pueda caducar.
 - **`catalog-data/catalog-store`**: fragmentos NDJSON por primer dígito del MBID, portadas, cola de trabajos y manifiesto con hashes, cobertura, procedencia y orden. Se conserva el historial Git de las versiones verificadas. El archivo `data/snapshot.json` de la web identifica el catálogo desplegado.
-- **`scripts/export-catalog.mjs`** valida hashes, integridad y la referencia de migración y exporta el contrato v1 compatible. La división de datos del frontend en índice y detalles diferidos se hará más adelante (v0.6.3).
+- **`scripts/export-catalog.mjs`** valida hashes, integridad y la referencia de migración y genera el contrato v2: manifiesto, índice compacto y fragmentos diferidos. El formato v1 se conserva solo para tests y HTML autónomo; no se despliega.
 - **`scripts/refresh-catalog.mjs`** orquesta la expansión y adquiere listas pendientes, normaliza ediciones oficiales completas y registra reintentos, tiempos y fallos. No reemplaza una lista verificada. Presupuesto de 12 minutos, máximo 250 peticiones, 2 segundos entre inicios de peticiones, backoff por proveedor y circuito abierto ante 403 o errores reiterados. La expansión comparte sus límites de peticiones con el importador de pistas.
 - Dos workflows: **Verificar y publicar Cartofonía** (push/PR/manual; solo lee el catálogo y compila) y **Actualizar catálogo musical** (diario 05:37 UTC o manual; también prueba un lote acotado al cambiar los adaptadores o la configuración). El job de ingesta tiene permiso de escritura solo mientras necesita guardar cambios, comprueba la rama y nunca fuerza un push. Si cambia el snapshot, invoca el compilador reutilizable con el commit guardado. Si falta una publicación programada anterior, intenta recuperarla. Ausencia de cambios musicales no exige volver a publicar.
 - Si MusicBrainz responde 403, la cola queda bloqueada por seguridad. Revisar el motivo antes de ejecutar manualmente el workflow con `resume_provider`; no utilizar ese control para evadir bloqueos.
@@ -77,3 +72,11 @@ Las búsquedas de álbumes van a Spotify, YouTube y YouTube Music; las búsqueda
 - Meta inicial: 10 artistas por país; hasta 5 discos por nuevo artista y 10 por artista anterior. Preferencia parcial por menor presencia positiva en ListenBrainz, no etiqueta de fama; el resto de los candidatos sigue una selección independiente del número de oyentes. Géneros, idiomas, instrumentalidad y listas permanecen desconocidos cuando falta evidencia.
 - La cola de expansión (cursores, candidatos, grupos, reintentos y estado por proveedor) vive dentro de `catalog-store/queue.json`, sin cambiar la identidad musical del snapshot cuando solo cambia la cola. Los registros originales y sus portadas permanecen protegidos. El presupuesto de MusicBrainz se comparte entre adquisición y pistas, reservando al menos un tercio de peticiones para pistas.
 - Más detalles y fuentes: [Expansión v0.6.2](docs/EXPANSION-CATALOGO-v0.6.2.md).
+
+
+## Escala del frontend (v0.6.3)
+
+- La carga inicial trae el mapa, el manifiesto y el índice de descubrimiento. No descarga canciones, evidencias o enlaces de las fichas.
+- Las fichas completas se solicitan al abrirlas, con rutas vinculadas al identificador del snapshot y caché LRU de hasta 24 fragmentos en memoria. Un fallo de detalle no interrumpe la exploración. Si el snapshot anterior ya no está publicado, la interfaz ofrece recargar.
+- Filtros, facetas, discografías y ranking reutilizan índices en memoria; paginar no vuelve a ordenar el catálogo.
+- La prueba de escala genera 10.000 álbumes sintéticos exclusivamente durante los tests; jamás se exportan a producción. Consulta [la arquitectura y resultados](docs/ESCALA-FRONTEND-v0.6.3.md).

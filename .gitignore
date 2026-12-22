@@ -7,3 +7,4 @@ Cartofonia-MVP-v*.html
 .cache/
 .catalog-data/
 public/data/snapshot.json
+public/data/v2/

@@ -1,7 +1,7 @@
 import {useCallback,useEffect,useMemo,useReducer,useRef,useState} from 'react';
-import {loadDataset,type Dataset} from './data/catalog';
-import {discover,type Album,type Artist} from './domain/engine';
-import {makeModel,newSeed,parseQuery,reducer,resultLabel,serializeQuery,selectionFromFilters,toFilters,type Dimension,type Model} from './domain/exploration';
+import {loadDataset,type Dataset,type IndexedDataset} from './data/catalog';
+import {discover,eligibleAlbums,orderResults,pageResults,type AlbumSummary,type ArtistSummary} from './domain/engine';
+import {makeModel,newSeed,parseQuery,reducer,resultLabel,serializeQuery,selectionFromFilters,toFilters,PAGE_SIZE,type Dimension,type Model} from './domain/exploration';
 import {AtlasMap} from './components/AtlasMap';
 import {Showcase} from './components/Showcase';
 import {FilterBar,FilterDialog} from './components/Filters';
@@ -14,9 +14,16 @@ export function AtlasApp({model}:{model:Model}){
  const [routeSeed,setRouteSeed]=useState(newSeed),[filter,setFilter]=useState<Dimension|null>(null),[views,setViews]=useState<DetailView[]>([]);
  const current=views.at(-1);
  const lastQuery=useRef(window.location.search);
- const result=useMemo(()=>discover(model.catalog,toFilters(state)),[model,state]);
+ const pool=useMemo(()=>eligibleAlbums(model.catalog,toFilters(state)),[model,state.selection]);
+ const ordered=useMemo(()=>orderResults(model.catalog,toFilters(state),pool),[model,pool,state.mode,state.sort,state.seed]);
+ const result=useMemo(()=>pageResults(ordered,state.offset,PAGE_SIZE),[ordered,state.offset]);
+ const artistSamples=useMemo(()=>{
+  const map=new Map<string,AlbumSummary>();
+  for(const a of pool)for(const id of a.artistIds){const old=map.get(id);if(!old||(!model.covers[old.id]&&model.covers[a.id]))map.set(id,a);}
+  return map;
+ },[model,pool]);
  const open=(v:DetailView)=>setViews([v]);
- const openAlbum=(a:Album)=>open({type:'album',id:a.id}); const openArtist=(a:Artist)=>open({type:'artist',id:a.id});
+ const openAlbum=(a:AlbumSummary)=>open({type:'album',id:a.id}); const openArtist=(a:ArtistSummary)=>open({type:'artist',id:a.id});
  const openAbout=()=>open({type:'about'});
  useEffect(()=>{
   if(window.location.protocol==='file:')return;
@@ -37,22 +44,22 @@ export function AtlasApp({model}:{model:Model}){
  return <>
   <header className="masthead"><div className="header-inner"><Brand/><nav aria-label="Principal"><a href="#explorar" className="active">Explorar</a><button className="text-button" onClick={openAbout}>Acerca del atlas</button></nav><button className="primary" onClick={()=>random(true)}><span className="shuffle-icon" aria-hidden="true">⤨</span><span>Sorpréndeme</span></button></div></header>
   <main id="inicio" className="container">
-   <section className="intro"><div><div className="eyebrow"><span/> ATLAS MUSICAL</div><h1>El mundo suena distinto.</h1><p>Descubre música por lugar, época y sonido. Sin recomendaciones comerciales.</p></div><div className="atlas-index"><span>CATÁLOGO PILOTO</span><div><strong>{model.stats.albums}</strong><small>álbumes</small><strong>{model.stats.countries.length}</strong><small>países</small></div></div></section>
+   <section className="intro"><div><div className="eyebrow"><span/> ATLAS MUSICAL</div><h1>El mundo suena distinto.</h1><p>Descubre música por lugar, época y sonido. Sin recomendaciones comerciales.</p></div><div className="atlas-index"><span>CATÁLOGO MUSICAL</span><div><strong>{model.stats.albums}</strong><small>álbumes</small><strong>{model.stats.countries.length}</strong><small>países</small></div></div></section>
    <section className="atlas" aria-label="Mapa y sugerencias"><AtlasMap model={model} selected={state.selection.countries} resultLabel={resultLabel(result.total,result.mode)} onCountry={code=>dispatch({type:'toggle',key:'countries',value:code})} onClear={()=>dispatch({type:'set',key:'countries',values:[]})} onList={()=>setFilter('countries')} onResults={scrollResults}/>
     <Showcase model={model} seed={routeSeed} onRegenerate={()=>setRouteSeed(newSeed())} onRoute={f=>{dispatch({type:'replace',selection:selectionFromFilters(f)});scrollResults();}}/>
    </section>
    <section id="explorar" className="explore"><div className="explore-head"><h2>Explorar el catálogo</h2><button className="text-button" onClick={()=>dispatch({type:'clear'})}>Limpiar filtros</button></div>
     <FilterBar model={model} selection={state.selection} onOpen={setFilter} onRemove={(key,value)=>dispatch({type:'toggle',key,value})}/>
-    <Results model={model} state={state} result={result} onMode={mode=>dispatch({type:'mode',mode})} onSort={sort=>dispatch({type:'sort',sort})} onRandom={()=>random(false)} onAlbum={openAlbum} onArtist={openArtist} onClear={()=>dispatch({type:'clear'})} onPage={offset=>{dispatch({type:'page',offset});scrollResults();}}/>
+    <Results samples={artistSamples} model={model} state={state} result={result} onMode={mode=>dispatch({type:'mode',mode})} onSort={sort=>dispatch({type:'sort',sort})} onRandom={()=>random(false)} onAlbum={openAlbum} onArtist={openArtist} onClear={()=>dispatch({type:'clear'})} onPage={offset=>{dispatch({type:'page',offset});scrollResults();}}/>
    </section>
   </main>
-  <footer className="footer"><div><a href="#inicio" className="footer-brand">Cartofonía.</a><p>Descubrir, no reproducir.</p></div><span>Cartofonía v0.6.2 · Catálogo en expansión</span><button className="text-button" onClick={openAbout}>Fuentes y cobertura</button></footer>
+  <footer className="footer"><div><a href="#inicio" className="footer-brand">Cartofonía.</a><p>Descubrir, no reproducir.</p></div><span>Cartofonía v0.6.3 · Catálogo en expansión</span><button className="text-button" onClick={openAbout}>Fuentes y cobertura</button></footer>
   {filter&&<FilterDialog key={filter} model={model} dimension={filter} selected={state.selection[filter]} onDismiss={()=>setFilter(null)} onApply={values=>{dispatch({type:'set',key:filter,values});setFilter(null);scrollResults();}}/>}
   {current&&<DetailDialog model={model} view={current} canBack={views.length>1} onBack={()=>setViews(v=>v.slice(0,-1))} onDismiss={()=>setViews([])} onNavigate={v=>setViews(s=>[...s,v])}/>}
  </>;
 }
 type LoadState={kind:'loading'}|{kind:'error';message:string}|{kind:'ready';model:Model};
-export function App({initialData}:{initialData?:Dataset}={}){
+export function App({initialData}:{initialData?:Dataset|IndexedDataset}={}){
  const [attempt,retry]=useState(0);
  const [status,setStatus]=useState<LoadState>(()=>initialData?{kind:'ready',model:makeModel(initialData)}:{kind:'loading'});
  useEffect(()=>{

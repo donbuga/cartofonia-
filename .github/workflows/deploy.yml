@@ -41,8 +41,9 @@ jobs:
       - run: npm run build
       - name: Verificar artefacto publicado
         run: |
-          cmp public/data/catalog.json dist/data/catalog.json
-          cmp public/data/covers.json dist/data/covers.json
+          test ! -e dist/data/catalog.json
+          test ! -e dist/data/covers.json
+          diff -r public/data/v2 dist/data/v2
           cmp public/data/snapshot.json dist/data/snapshot.json
           cat dist/data/snapshot.json
       - uses: actions/upload-pages-artifact@v4

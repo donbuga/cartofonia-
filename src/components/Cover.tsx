@@ -1,8 +1,8 @@
 import {useState} from 'react';
-import {hash,type Album} from '../domain/engine';
+import {hash,type AlbumSummary} from '../domain/engine';
 import type {Model} from '../domain/exploration';
 const palette=[['#cfd9cb','#4b6654'],['#e7d8bc','#a36d44'],['#d5dfde','#657c80'],['#ded2be','#7f6b51']];
-export function Cover({album,model}:{album?:Album;model:Model}){
+export function Cover({album,model}:{album?:AlbumSummary;model:Model}){
  const url=album?model.covers[album.id]:undefined;
  const [status,setStatus]=useState<'pending'|'loaded'|'failed'>('pending');
  const [bg,ink]=palette[hash(album?.id??'cartofonia')%palette.length];

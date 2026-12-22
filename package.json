@@ -1,6 +1,6 @@
 {
  "name": "cartofonia",
- "version": "0.6.2",
+ "version": "0.6.3",
  "private": true,
  "type": "module",
  "engines": {
@@ -8,13 +8,15 @@
  },
  "scripts": {
   "dev": "vite --host 0.0.0.0",
-  "build": "tsc -b && vite build",
+  "build": "tsc -b && vite build && node scripts/verify-published.mjs",
   "preview": "vite preview --host 0.0.0.0",
   "test": "vitest run && node --test test/*.test.mjs",
   "test:watch": "vitest",
   "check": "tsc -b --pretty false",
   "build:standalone": "npm run build && node scripts/standalone.mjs",
-  "catalog:export": "node scripts/export-catalog.mjs"
+  "catalog:export": "node scripts/export-catalog.mjs",
+  "catalog:fixture": "node scripts/export-fixture.mjs",
+  "test:scale": "vitest run test/scale.test.ts --reporter=verbose --silent=false"
  },
  "dependencies": {
   "react": "19.2.0",

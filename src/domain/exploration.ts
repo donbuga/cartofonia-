@@ -1,5 +1,5 @@
-import type { Dataset } from '../data/catalog';
-import {decade,eligibleAlbums,genreKeys,coverage,type Filters,type Notoriety,type Catalog,type Artist,type Album} from './engine';
+import {memoryDetails,type Dataset,type IndexedDataset,type Details,type Geography} from '../data/catalog';
+import {decade,eligibleAlbums,genreKeys,coverage,discoveryIndex,type Filters,type Notoriety,type CatalogIndex,type ArtistSummary,type AlbumSummary} from './engine';
 export const dimensions=['countries','decades','genres','languages','notoriety'] as const;
 export type Dimension=typeof dimensions[number];
 export type Selection=Record<Dimension,string[]>;
@@ -14,12 +14,13 @@ export const notorietyNames:Record<Notoriety,string>={recognized:'Alta presencia
 export const formatGenre=(g:string)=>g.charAt(0).toUpperCase()+g.slice(1);
 export const newSeed=():string=>globalThis.crypto?.randomUUID?.()??Date.now().toString(36)+Math.random().toString(36);
 export const blankSelection=():Selection=>({countries:[],decades:[],genres:[],languages:[],notoriety:[]});
-export type Model=Dataset&{artists:Map<string,Artist>;albums:Map<string,Album>;names:Map<string,string>;countryCounts:Map<string,number>;options:Selection;stats:ReturnType<typeof coverage>};
-export function makeModel(data:Dataset):Model{
+export type Model={catalog:CatalogIndex;map:Geography;covers:Record<string,string>;details:Details;discography:Map<string,AlbumSummary[]>;artists:Map<string,ArtistSummary>;albums:Map<string,AlbumSummary>;names:Map<string,string>;countryCounts:Map<string,number>;options:Selection;stats:ReturnType<typeof coverage>};
+export function makeModel(data:Dataset|IndexedDataset):Model{
  const names=new Map(data.map.countries.map(c=>[c.code,c.name]));
  const region=new Intl.DisplayNames(['es'],{type:'region'});
  for(const code of data.map.extraCountryCodes??[])if(!names.has(code)) names.set(code,region.of(code)??code);
- const countryCounts=new Map([...names.keys()].map(code=>[code,eligibleAlbums(data.catalog,{countries:[code]}).length]));
+ const index=discoveryIndex(data.catalog as CatalogIndex);
+ const countryCounts=new Map([...names.keys()].map(code=>[code,index.countryCounts.get(code)??0]));
  const collator=new Intl.Collator('es');
  const options:Selection={
   countries:[...names.keys()].sort((a,b)=>collator.compare(names.get(a)??a,names.get(b)??b)),
@@ -28,7 +29,7 @@ export function makeModel(data:Dataset):Model{
   languages:[...new Set(data.catalog.albums.flatMap(a=>a.languages)),'instrumental'].sort((a,b)=>collator.compare(langNames[a]??a,langNames[b]??b)),
   notoriety:['little-known','underground','intermediate','recognized']
  };
- return {...data,names,countryCounts,options,artists:new Map(data.catalog.artists.map(a=>[a.id,a])),albums:new Map(data.catalog.albums.map(a=>[a.id,a])),stats:coverage(data.catalog)};
+ return {...data,names,countryCounts,options,artists:index.artists,albums:index.albums,discography:index.byArtist,details:'details' in data?data.details:memoryDetails(data.catalog),stats:coverage(data.catalog)};
 }
 export const countryName=(m:Model,v:string)=>m.names.get(v)??v;
 export function pretty(m:Model,k:Dimension,v:string){
@@ -74,5 +75,5 @@ export function serializeQuery(s:ExploreState):string{
  return q.size?'?'+q.toString():'';
 }
 export function resultLabel(total:number,mode:Mode){return total+' '+(mode==='albums'?(total===1?'álbum':'álbumes'):(total===1?'artista':'artistas'))}
-export function eligibleArtistAlbums(c:Catalog,s:ExploreState,id:string){return eligibleAlbums(c,toFilters(s)).filter(a=>a.artistIds.includes(id));}
+export function eligibleArtistAlbums(c:CatalogIndex,s:ExploreState,id:string){return eligibleAlbums(c,toFilters(s)).filter(a=>a.artistIds.includes(id));}
 export function safeUrl(url:string):string|null {try{const u=new URL(url);return u.protocol==='https:'?u.href:null;}catch{return null;}}
