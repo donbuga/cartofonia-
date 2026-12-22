@@ -32,7 +32,7 @@ def download_prefix(source, path, mib):
     size = mib * 1024 * 1024
     req = urllib.request.Request(source, headers={
         "Range": f"bytes=0-{size-1}", "Accept-Encoding": "identity",
-        "User-Agent": "Cartofonia/0.6.6 (https://github.com/donbuga/cartofonia-/issues)"
+        "User-Agent": "Cartofonia/0.6.7 (https://github.com/donbuga/cartofonia-/issues)"
     })
     h = hashlib.sha256()
     remaining = size
@@ -89,13 +89,47 @@ def project(row):
     result["media"] = media
     return result
 
-def extract(archive, output, targets, partial=False):
+def selection_stats():
+    return dict(scanned=0, selected=0, invalid=0, oversized=0, truncated=False, bytesWritten=0)
+
+def select_line(line, out, ids, wanted, existing, stats):
+    """Filter and project one complete, newline-terminated JSON entity."""
+    if not line.endswith(b"\n"):
+        raise ValueError("Registro incompleto")
+    stats["scanned"] += 1
+    row = json.loads(line)
+    if not isinstance(row, dict):
+        raise ValueError("Entidad de edición inválida")
+    group = row.get("release-group")
+    credit = credits(row.get("artist-credit"))
+    if (row.get("status") != "Official" or not credit or len(credit) != 1
+            or credit[0]["artist"].get("id") not in ids or not isinstance(group, dict)):
+        return
+    gid = group.get("id")
+    if gid in existing and gid not in wanted:
+        return
+    if gid not in wanted and group.get("primary-type") != "Album":
+        return
+    projected = project(row)
+    if projected is None:
+        stats["invalid"] += 1
+        return
+    encoded = (json.dumps(projected, ensure_ascii=False, separators=(",", ":")) + "\n").encode()
+    if stats["selected"] >= MAX_SELECTED or stats["bytesWritten"] + len(encoded) > MAX_OUTPUT:
+        raise ValueError("Selección excede presupuesto; acotar los artistas antes de importar")
+    out.write(encoded)
+    stats["selected"] += 1
+    stats["bytesWritten"] += len(encoded)
+
+def target_sets(targets):
     ids = set(targets["artistIds"])
     if not ids or any(not MBID.fullmatch(v) for v in ids):
         raise ValueError("Identidades de artista no válidas")
-    wanted = set(targets.get("pendingAlbums", []))
-    existing = set(targets.get("existingAlbums", []))
-    stats = dict(scanned=0, selected=0, invalid=0, oversized=0, truncated=False, bytesWritten=0)
+    return ids, set(targets.get("pendingAlbums", [])), set(targets.get("existingAlbums", []))
+
+def extract(archive, output, targets, partial=False):
+    ids, wanted, existing = target_sets(targets)
+    stats = selection_stats()
     found = False
     # Streaming tar, never unpack archive paths. Only the documented member.
     with open(output, "wb") as out:
@@ -121,30 +155,7 @@ def extract(archive, output, targets, partial=False):
                                 raise ValueError("Registro sin fin de línea en dump completo")
                             stats["truncated"] = True
                             break
-                        stats["scanned"] += 1
-                        row = json.loads(line)
-                        if not isinstance(row, dict):
-                            raise ValueError("Entidad de edición inválida")
-                        group = row.get("release-group")
-                        credit = credits(row.get("artist-credit"))
-                        if (row.get("status") != "Official" or not credit or len(credit) != 1
-                                or credit[0]["artist"].get("id") not in ids or not isinstance(group, dict)):
-                            continue
-                        gid = group.get("id")
-                        if gid in existing and gid not in wanted:
-                            continue
-                        if gid not in wanted and group.get("primary-type") != "Album":
-                            continue
-                        projected = project(row)
-                        if projected is None:
-                            stats["invalid"] += 1
-                            continue
-                        encoded = (json.dumps(projected, ensure_ascii=False, separators=(",", ":")) + "\n").encode()
-                        if stats["selected"] >= MAX_SELECTED or stats["bytesWritten"] + len(encoded) > MAX_OUTPUT:
-                            raise ValueError("Selección excede presupuesto; acotar los artistas antes de importar")
-                        out.write(encoded)
-                        stats["selected"] += 1
-                        stats["bytesWritten"] += len(encoded)
+                        select_line(line, out, ids, wanted, existing, stats)
                     # For full dump, continue reading tar to verify stream structure.
         except (EOFError, tarfile.ReadError) as error:
             # A partial range ends by design mid-stream. Other parsing/corruption errors fail.

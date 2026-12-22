@@ -4,11 +4,10 @@ import {createHash} from 'node:crypto';
 import {createInterface} from 'node:readline';
 import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
-import {MBID,assertFloor,assertNoRegression,coverage,initialQueue,readJson,readStore,validateCatalog,validateQueue,writeJson,writeStore,prepareStore} from './catalog-store.mjs';
+import {MBID,DUMP_SOURCE,canonical,validBulkCursor,assertFloor,assertNoRegression,coverage,initialQueue,readJson,readStore,validateCatalog,validateQueue,writeJson,writeStore,prepareStore} from './catalog-store.mjs';
 import {normalizeRelease} from './import-tracklists.mjs';
 import {normalizeGroup} from './expand-catalog.mjs';
 
-const SOURCE=/^https:\/\/data\.metabrainz\.org\/pub\/musicbrainz\/data\/json-dumps\/\d{8}-\d{6}\/release\.tar\.xz$/;
 const str=v=>typeof v==='string'?v.trim():'';
 const confirmed=a=>MBID.test(a?.id)&&a.originStatus==='confirmed'&&a.countries?.length===1&&/^[A-Z]{2}$/.test(a.countries[0])&&str(a.name)&&a.originSources?.length;
 const artistCredit=r=>Array.isArray(r?.['artist-credit'])&&r['artist-credit'].length===1&&MBID.test(r['artist-credit'][0]?.artist?.id)?r['artist-credit'][0]:null;
@@ -22,11 +21,26 @@ function eligibleArtists(data){
 export function dumpTargets(data){
  const artistIds=[...eligibleArtists(data).keys()].sort();
  const set=new Set(artistIds);
- return {artistIds,pendingAlbums:data.catalog.albums.filter(a=>!a.tracks.length&&a.creditsComplete&&a.artistIds.length===1&&set.has(a.artistIds[0])).map(a=>a.id),existingAlbums:data.catalog.albums.map(a=>a.id)};
+ const bootstrapPrefixBytes=!data.queue.bulkCursor&&data.catalog.albums.some(a=>a.trackEdition?.dataset?.source==='https://data.metabrainz.org/pub/musicbrainz/data/json-dumps/20261222-001001/release.tar.xz'&&a.trackEdition.dataset.mode==='prefix'&&a.trackEdition.dataset.sha256==='3bd01cd503788f46d4778d6d4d33944ab7ff0547cb7b6f7ec6d646c35b76a5dc')?134217728:0;
+ return {artistIds,bulkCursor:data.queue.bulkCursor??null,bootstrapPrefixBytes,pendingAlbums:data.catalog.albums.filter(a=>!a.tracks.length&&a.creditsComplete&&a.artistIds.length===1&&set.has(a.artistIds[0])).map(a=>a.id),existingAlbums:data.catalog.albums.map(a=>a.id)};
 }
 function metadata(report){
- if(!SOURCE.test(report?.source)||!['prefix','full'].includes(report.mode)||!(/^[0-9a-f]{64}$/).test(report.sha256))throw Error('Procedencia de dump inválida');
- return {source:report.source,mode:report.mode,sha256:report.sha256};
+ if(!DUMP_SOURCE.test(report?.source)||!['prefix','full','blocks'].includes(report.mode)||!(/^[0-9a-f]{64}$/).test(report.sha256))throw Error('Procedencia de dump inválida');
+ const d={source:report.source,mode:report.mode,sha256:report.sha256};
+ if(report.mode==='blocks'){
+  const c=report.cursor;
+  if(!validBulkCursor(c)||c.source!==report.source||!Number.isSafeInteger(report.startBlock)||report.startBlock<0||!Number.isSafeInteger(report.firstBlock)||report.firstBlock<0||report.firstBlock>report.startBlock||!Number.isSafeInteger(report.endBlock)||report.endBlock<report.startBlock||report.endBlock!==c.nextBlock||(!c.complete&&report.startBlock===report.endBlock)||!Number.isSafeInteger(report.bytesReceived)||report.bytesReceived<24||report.bytesReceived>256*1024*1024)throw Error('Rango/cursor de dump inválido');
+  Object.assign(d,{indexSha256:c.indexSha256,firstBlock:report.startBlock,endBlock:report.endBlock});
+ }
+ return d;
+}
+function validateAdvance(data,report){
+ if(report.mode!=='blocks')return;
+ const old=data.queue.bulkCursor??null,c=report.cursor;
+ if(canonical(report.previousCursor)!==canonical(old))throw Error('Cursor de partida obsoleto');
+ if(old?.source===c.source){
+  if(['indexSha256','fileSize','totalBlocks','memberStart','memberEnd'].some(k=>old[k]!==c[k])||report.startBlock!==old.nextBlock||(old.complete&&!c.complete))throw Error('Avance del cursor incoherente');
+ }else if(old&&c.source<old.source)throw Error('No se retrocede a un volcado anterior');
 }
 function validatedGroup(g,artistId,queue){
  if(g?.['primary-type']!=='Album'||!MBID.test(g.id)||!str(g.title))return null;
@@ -68,6 +82,7 @@ function markGroup(data,c){const job=groupFor(data,c);if(job&&job.artistId===c.a
 export async function applyDump(data,rows,report,{maxNew=80,maxTracklists=250,date=new Date().toISOString()}={}){
  if(!Number.isInteger(maxNew)||maxNew<0||maxNew>500||!Number.isInteger(maxTracklists)||maxTracklists<0||maxTracklists>1000)throw Error('Presupuesto de importación inválido');
  const dataset=metadata(report),prior=structuredClone(data),artists=eligibleArtists(data),albums=new Map(data.catalog.albums.map(a=>[a.id,a]));
+ validateAdvance(data,report);
  const best=new Map(),conflicts=new Set(),stats={scanned:0,rejected:0,eligible:0,albumsAdded:0,artistsAdded:0,tracklistsAdded:0,tracksAdded:0};
  for await(const row of rows){
   stats.scanned++;
@@ -105,6 +120,11 @@ export async function applyDump(data,rows,report,{maxNew=80,maxTracklists=250,da
   if(c.front)data.covers[album.id]='https://coverartarchive.org/release/'+c.release+'/front-250';
   markGroup(data,c);counts.set(id,count+1);stats.albumsAdded++;stats.tracklistsAdded++;stats.tracksAdded+=album.tracks.length;
  }
+ if(report.mode==='blocks'){
+  if([...best.values()].filter(c=>c.existing).length>maxTracklists||pending.length)throw Error('Lote excede presupuesto de importación; reducir el rango antes de avanzar');
+  if(report.startBlock===report.endBlock&&stats.scanned)throw Error('Rango vacío con registros');
+  data.queue.bulkCursor=structuredClone(report.cursor);
+ }
  if(stats.tracklistsAdded)data.catalog.date=date.slice(0,10);
  validateCatalog(data.catalog,data.covers);validateQueue(data.queue,data.catalog);assertNoRegression(prior,data);
  return {...stats,distinctEligible:best.size,coverage:coverage(data.catalog)};
@@ -124,7 +144,7 @@ async function main(){
  if(result.scanned!==report.selected)throw Error('Cantidad de registros no coincide con el informe de extracción');
  assertFloor(data.catalog,data.covers,floor);
  const manifest=command==='apply'?await writeStore(root,data):prepareStore(data).manifest;
- const summary={...result,mode:command,dataset:metadata(report),snapshotId:manifest.snapshotId,publicationChanged:snapshot!==manifest.snapshotId,
+ const summary={...result,mode:command,dataset:metadata(report),...(report.mode==='blocks'?{cursor:report.cursor,bytesReceived:report.bytesReceived}:{}),snapshotId:manifest.snapshotId,publicationChanged:snapshot!==manifest.snapshotId,
   delta:Object.fromEntries(Object.entries(result.coverage).map(([k,v])=>[k,v-before[k]]))};
  console.log(JSON.stringify(summary,null,2));
  if(process.env.GITHUB_OUTPUT)await appendFile(process.env.GITHUB_OUTPUT,'snapshot_id='+manifest.snapshotId+'\ndata_changed='+summary.publicationChanged+'\n');

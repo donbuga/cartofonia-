@@ -59,3 +59,17 @@ test('rechaza metadatos de procedencia falsos y selección alterada; preview no 
   await assert.rejects(()=>applyDump(d,[row(a)],{...source,source:'https://example.com/dump'}),/Procedencia/);
  }finally{await rm(dir,{recursive:true,force:true});}
 });
+const blockReport=(previous=null,start=4,end=8)=>({...source,mode:'blocks',firstBlock:start-1,startBlock:start,endBlock:end,bytesReceived:1000000,previousCursor:previous,cursor:{source:source.source,indexSha256:'b'.repeat(64),fileSize:23000000000,totalBlocks:2000,memberStart:512,memberEnd:50000000000,nextBlock:end,complete:false}});
+test('cursor avanza aunque no haya coincidencias, sin cambiar el snapshot publicado',async()=>{
+ const d=fresh(),before=prepareStore(d).manifest.snapshotId,r=blockReport();
+ await applyDump(d,[],r,{date});assert.deepEqual(dumpTargets(d).bulkCursor,r.cursor);assert.equal(prepareStore(d).manifest.snapshotId,before);
+ await assert.rejects(()=>applyDump(d,[],r,{date}),/obsoleto/);
+ await assert.rejects(()=>applyDump(d,[],blockReport(r.cursor,6,9),{date}),/incoherente/);
+ const next=blockReport(r.cursor,8,12);
+ await applyDump(d,[],next,{date});assert.deepEqual(dumpTargets(d).bulkCursor,next.cursor);
+});
+test('bloques conservan procedencia del rango y no avanzan si exceden el presupuesto',async()=>{
+ const d=fresh(),a=artist(d),r=blockReport(),result=await applyDump(d,[row(a)],r,{date});
+ assert.equal(result.albumsAdded,1);assert.deepEqual(d.catalog.albums.find(v=>v.id===gid).trackEdition.dataset,{source:source.source,mode:'blocks',sha256:source.sha256,indexSha256:r.cursor.indexSha256,firstBlock:4,endBlock:8});
+ const other=fresh();await assert.rejects(()=>applyDump(other,[row(artist(other))],r,{date,maxNew:0}),/presupuesto/);assert.equal(other.queue.bulkCursor,undefined);
+});

@@ -3,15 +3,17 @@ on:
   workflow_dispatch:
     inputs:
       snapshot:
-        description: Fecha y hora del volcado oficial (AAAAMMDD-HHMMSS)
+        description: auto o fecha del volcado oficial (AAAAMMDD-HHMMSS)
         required: true
-        default: '20261222-001001'
+        default: 'auto'
         type: string
-      prefix_mib:
-        description: MiB máximos de la muestra (1 a 256)
+      budget_mib:
+        description: MiB máximos por ejecución (16 a 256)
         required: true
         default: '128'
         type: string
+  schedule:
+    - cron: '17 3 * * 1,3,5'
   push:
     branches: [main]
     paths:
@@ -44,19 +46,22 @@ jobs:
           node-version: '22'
       - name: Pruebas del importador sin red
         run: |
-          python3 -m unittest discover -s test -p 'test_dump_extract.py'
+          python3 -m unittest discover -s test -p 'test_dump*.py'
           node --test test/import-dump.test.mjs test/catalog-store.test.mjs
       - name: Descargar y seleccionar un rango acotado del archivo oficial
         env:
-          SNAPSHOT: ${{ inputs.snapshot || '20261222-001001' }}
-          PREFIX_MIB: ${{ inputs.prefix_mib || '128' }}
+          SNAPSHOT: ${{ inputs.snapshot || 'auto' }}
+          BUDGET_MIB: ${{ inputs.budget_mib || '128' }}
         run: |
           set -euo pipefail
-          [[ "$SNAPSHOT" =~ ^[0-9]{8}-[0-9]{6}$ ]]
-          [[ "$PREFIX_MIB" =~ ^[1-9][0-9]{0,2}$ ]]
-          (( PREFIX_MIB <= 256 ))
+          if [[ "$SNAPSHOT" != auto ]]; then
+            [[ "$SNAPSHOT" =~ ^[0-9]{8}-[0-9]{6}$ ]]
+            SNAPSHOT="https://data.metabrainz.org/pub/musicbrainz/data/json-dumps/$SNAPSHOT/release.tar.xz"
+          fi
+          [[ "$BUDGET_MIB" =~ ^[1-9][0-9]{0,2}$ ]]
+          (( BUDGET_MIB >= 16 && BUDGET_MIB <= 256 ))
           node scripts/import-dump.mjs targets .catalog-data/catalog-store "$RUNNER_TEMP/dump-targets.json"
-          python3 scripts/extract-mb-dump.py --source "https://data.metabrainz.org/pub/musicbrainz/data/json-dumps/$SNAPSHOT/release.tar.xz" --prefix-mib "$PREFIX_MIB" --targets "$RUNNER_TEMP/dump-targets.json" --output "$RUNNER_TEMP/dump-selection.ndjson" --report "$RUNNER_TEMP/dump-report.json"
+          python3 scripts/extract-mb-blocks.py --source "$SNAPSHOT" --budget-mib "$BUDGET_MIB" --targets "$RUNNER_TEMP/dump-targets.json" --output "$RUNNER_TEMP/dump-selection.ndjson" --report "$RUNNER_TEMP/dump-report.json"
       - name: Validar e importar sin consultar APIs
         id: apply
         run: node scripts/import-dump.mjs apply .catalog-data/catalog-store "$RUNNER_TEMP/dump-selection.ndjson" "$RUNNER_TEMP/dump-report.json"

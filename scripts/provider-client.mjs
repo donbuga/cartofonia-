@@ -34,7 +34,7 @@ export class MusicBrainzClient{
   const endpoint=path.startsWith('artist/')?'artist-lookup':path.startsWith('release-group?')?'discography':path.startsWith('release/')?'release-lookup':path.startsWith('release?')?'release-browse':this.providerName==='Wikidata'?(path.includes('P5813')?'edition-query':'country-query'):this.providerName==='ListenBrainz'?'popularity':'other';
   let phase='connection';
   try{
-   const response=await this.fetcher(this.baseUrl+path,{...options,headers:{'User-Agent':'Cartofonia/0.6.6 (https://github.com/donbuga/cartofonia-/issues)','Accept':'application/json',...options.headers},signal:AbortSignal.timeout(Math.max(1,Math.min(25000,remaining)))});
+   const response=await this.fetcher(this.baseUrl+path,{...options,headers:{'User-Agent':'Cartofonia/0.6.7 (https://github.com/donbuga/cartofonia-/issues)','Accept':'application/json',...options.headers},signal:AbortSignal.timeout(Math.max(1,Math.min(25000,remaining)))});
    if(response.status===404){this.record(true,null,endpoint);throw new HttpError(404,'Entidad no localizada.');}
    if(!response.ok)throw new HttpError(response.status,'HTTP '+response.status,retryAfter(response.headers?.get('retry-after'),this.now()));
    phase='invalid-json';const value=await response.json();phase='invalid-shape';if(!valid(value))throw new HttpError(0,'Respuesta de '+this.providerName+' incompleta.');this.record(true,null,endpoint);return value;

@@ -1,4 +1,4 @@
-# Cartofonía · MVP v0.6.6
+# Cartofonía · MVP v0.6.7
 
 Atlas editorial de descubrimiento musical. React + TypeScript + Vite. Sin reproducción, búsqueda directa de música, login, base de datos remota ni claves de API.
 
@@ -102,3 +102,8 @@ Los países con catálogo tienen un marcador accesible con un área de pulsació
 - Importador incremental de ediciones JSON de MusicBrainz: genera objetivos verificados, filtra el archivo comprimido en streaming y completa listas o agrega álbumes con procedencia explícita.
 - Workflow manual de muestra acotada (128 MiB por defecto); importación local del archivo completo con SHA256 oficial. No se descarga el archivo completo en Pages ni se copia contenido suplementario.
 - [Guía de ejecución y criterios de calidad](docs/IMPORTACION-v0.6.6.md).
+
+## Recorrido incremental del volcado (v0.6.7)
+
+- Importación por bloques XZ verificables, con cursor persistente; máximo 128 MiB por ejecución programada (lunes, miércoles y viernes).
+- [Funcionamiento, límites y recuperación](docs/BLOQUES-v0.6.7.md).

@@ -21,6 +21,16 @@ const hashObject=v=>sha256(canonical(v));
 export const trackData=a=>Object.fromEntries(['tracks','trackSource','trackEdition'].filter(k=>Object.hasOwn(a,k)).map(k=>[k,a[k]]));
 export const albumCore=a=>Object.fromEntries(Object.entries(a).filter(([k])=>!['tracks','trackSource','trackEdition'].includes(k)));
 
+export const DUMP_SOURCE=/^https:\/\/data\.metabrainz\.org\/pub\/musicbrainz\/data\/json-dumps\/\d{8}-\d{6}\/release\.tar\.xz$/;
+const digest=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
+const nonnegative=v=>Number.isSafeInteger(v)&&v>=0;
+export function validBulkCursor(c){
+ return c&&DUMP_SOURCE.test(c.source)&&digest(c.indexSha256)&&nonnegative(c.fileSize)&&c.fileSize>24&&positive(c.totalBlocks)&&c.totalBlocks<=500000&&nonnegative(c.memberStart)&&nonnegative(c.memberEnd)&&c.memberEnd>c.memberStart&&nonnegative(c.nextBlock)&&c.nextBlock<=c.totalBlocks&&typeof c.complete==='boolean'&&(c.nextBlock<c.totalBlocks||c.complete);
+}
+export function validDataset(d){
+ return d&&DUMP_SOURCE.test(d.source)&&digest(d.sha256)&&(['prefix','full'].includes(d.mode)||(d.mode==='blocks'&&digest(d.indexSha256)&&nonnegative(d.firstBlock)&&nonnegative(d.endBlock)&&d.endBlock>d.firstBlock));
+}
+
 export function validateTrackData(a){
  ensure(Array.isArray(a.tracks),'Pistas inválidas: '+a.id);
  if(!a.tracks.length){ensure(!a.trackEdition&&!a.trackSource,'Fuente de pistas sin lista: '+a.id);return;}
@@ -29,7 +39,7 @@ export function validateTrackData(a){
   const e=a.trackEdition;
   const wd=e.provider==='wikidata';
   ensure(MBID.test(e.releaseId)&&text(e.title)&&typeof e.date==='string'&&(wd?(/^Q[1-9]\d*$/.test(e.wikidataId)&&a.acquisition?.officialReleaseId===e.releaseId&&a.trackSource==='https://www.wikidata.org/wiki/'+e.wikidataId):(!e.provider&&a.trackSource==='https://musicbrainz.org/release/'+e.releaseId)),'Edición inválida: '+a.id);
-  if(e.dataset)ensure(!wd&&/^https:\/\/data\.metabrainz\.org\/pub\/musicbrainz\/data\/json-dumps\/\d{8}-\d{6}\/release\.tar\.xz$/.test(e.dataset.source)&&['prefix','full'].includes(e.dataset.mode)&&/^[a-f0-9]{64}$/.test(e.dataset.sha256),'Procedencia de dump inválida: '+a.id);
+  if(e.dataset)ensure(!wd&&validDataset(e.dataset),'Procedencia de dump inválida: '+a.id);
   if(wd)ensure(a.tracks.every((t,i)=>t.position===i+1&&t.disc===undefined),'Orden Wikidata inválido: '+a.id);
  }else ensure(legacy.has(a.id),'Lista sin edición verificable: '+a.id);
  const keys=new Set();
@@ -85,6 +95,7 @@ export function initialQueue(c){
 }
 export function validateQueue(queue,c){
  ensure(queue?.schemaVersion===1&&queue.provider&&typeof queue.provider.blocked==='boolean'&&when(queue.provider.nextEligibleAt)&&queue.jobs&&typeof queue.jobs==='object'&&!Array.isArray(queue.jobs),'Cola incompatible.');
+ ensure(queue.bulkCursor===undefined||validBulkCursor(queue.bulkCursor),'Cursor de volcado inválido.');
  ensure(queue.acquisition===undefined||['tracks','expansion'].includes(queue.acquisition.nextLane),'Turno de adquisición inválido.');
  const validOffset=j=>(j.releaseOffset===undefined||(Number.isInteger(j.releaseOffset)&&j.releaseOffset>=0))&&(j.wikidataNext===undefined||when(j.wikidataNext))&&(j.editionHint===undefined||(MBID.test(j.editionHint.releaseId)&&/^Q[1-9]\d*$/.test(j.editionHint.wikidataId)));
  ensure(Object.keys(queue.jobs).length===c.albums.length,'Cola no cubre todos los álbumes.');

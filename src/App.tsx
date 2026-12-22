@@ -53,7 +53,7 @@ export function AtlasApp({model}:{model:Model}){
     <Results samples={artistSamples} model={model} state={state} result={result} onMode={mode=>dispatch({type:'mode',mode})} onSort={sort=>dispatch({type:'sort',sort})} onRandom={()=>random(false)} onAlbum={openAlbum} onArtist={openArtist} onClear={()=>dispatch({type:'clear'})} onPage={offset=>{dispatch({type:'page',offset});scrollResults();}}/>
    </section>
   </main>
-  <footer className="footer"><div><a href="#inicio" className="footer-brand">Cartofonía.</a><p>Descubrir, no reproducir.</p></div><span>Cartofonía v0.6.6 · Catálogo en expansión</span><button className="text-button" onClick={openAbout}>Fuentes y cobertura</button></footer>
+  <footer className="footer"><div><a href="#inicio" className="footer-brand">Cartofonía.</a><p>Descubrir, no reproducir.</p></div><span>Cartofonía v0.6.7 · Catálogo en expansión</span><button className="text-button" onClick={openAbout}>Fuentes y cobertura</button></footer>
   {filter&&<FilterDialog key={filter} model={model} dimension={filter} selected={state.selection[filter]} onDismiss={()=>setFilter(null)} onApply={values=>{dispatch({type:'set',key:filter,values});setFilter(null);scrollResults();}}/>}
   {current&&<DetailDialog model={model} view={current} canBack={views.length>1} onBack={()=>setViews(v=>v.slice(0,-1))} onDismiss={()=>setViews([])} onNavigate={v=>setViews(s=>[...s,v])}/>}
  </>;
