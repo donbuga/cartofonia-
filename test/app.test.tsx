@@ -66,3 +66,13 @@ describe('Interfaz React',()=>{
   fireEvent.click(screen.getByRole('button',{name:'Reintentar'}));expect(await screen.findByText('El mundo suena distinto.')).toBeVisible();stub.mockRestore();
  });
 });
+it('previsualiza coincidencias de cada filtro con los demás criterios activos',()=>{
+ render(<App initialData={data}/>);fireEvent.click(screen.getByRole('button',{name:'Chile'}));fireEvent.click(screen.getByRole('button',{name:/Década/}));
+ const dlg=screen.getByRole('dialog'),counts=within(dlg).getAllByRole('checkbox');
+ expect(within(dlg).getByText(eligibleAlbums(data.catalog,{countries:['CL']}).length+' álbumes coinciden con esta selección')).toBeVisible();
+ const chosen=counts.find(c=>c.closest('label')?.textContent?.startsWith('1970–1979'))!;
+ fireEvent.click(chosen);
+ const n=eligibleAlbums(data.catalog,{countries:['CL'],decades:[1970]}).length;
+ expect(within(dlg).getByText(n+(n===1?' álbum coincide':' álbumes coinciden')+' con esta selección')).toBeVisible();
+ fireEvent.click(within(dlg).getByRole('button',{name:'Ver resultados'}));count(n+(n===1?' álbum':' álbumes'));
+});

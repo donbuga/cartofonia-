@@ -48,6 +48,19 @@ export function toFilters(s:ExploreState):Filters{
  const {countries,decades,genres,languages,notoriety}=s.selection;
  return {countries,decades:decades.map(Number),genres,languages,notoriety:notoriety as Notoriety[],mode:s.mode,sort:s.sort,offset:s.offset,limit:PAGE_SIZE,seed:s.seed};
 }
+// Count each option on the pool matching the other dimensions. The preview
+// below uses the full selected combination (including multinational credits).
+export function facetCounts(model:Model,selection:Selection,dimension:Dimension):Map<string,number>{
+ const counts=new Map<string,number>(),base={...selection,[dimension]:[]};
+ const available=eligibleAlbums(model.catalog,toFilters(initialState(base,'albums','discover','facets')));
+ const {entries}=discoveryIndex(model.catalog);
+ for(const a of available){
+  const e=entries.get(a.id)!;
+  const keys=dimension==='countries'?(e.countries?.length===1?e.countries:[]):dimension==='decades'?(e.decade===null?[]:[String(e.decade)]):dimension==='genres'?e.genres:dimension==='languages'?[...a.languages.filter(v=>v!=='instrumental'),...(a.instrumental==='confirmed'?['instrumental']:[])]:e.notoriety?.length===1?e.notoriety:[];
+  for(const k of new Set(keys))counts.set(k,(counts.get(k)??0)+1);
+ }
+ return counts;
+}
 export type ExploreAction={type:'set';key:Dimension;values:string[]}|{type:'toggle';key:Dimension;value:string}|{type:'replace';selection:Selection}|{type:'clear'}|{type:'mode';mode:Mode}|{type:'sort';sort:Sort}|{type:'page';offset:number}|{type:'restore';state:ExploreState};
 export function reducer(s:ExploreState,a:ExploreAction):ExploreState{
  switch(a.type){

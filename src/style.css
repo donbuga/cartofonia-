@@ -32,3 +32,18 @@ dialog{border:1px solid var(--hair);border-radius:9px;background:var(--paper);co
 .marker .marker-target:focus-visible{outline:none;stroke:var(--orange);stroke-width:2;stroke-dasharray:3 2;vector-effect:non-scaling-stroke}
 .marker.selected .marker-target{fill:transparent;stroke:none}
 .marker.selected .marker-target:focus-visible{stroke:var(--deep);stroke-width:2}
+
+/* Personal discovery journal: no controls on the main album grid. */
+.header-actions{display:flex;gap:8px;align-items:center;flex:none}
+.collection-button{gap:6px;min-width:40px;white-space:nowrap}
+.collection-count{font:11px var(--mono);color:var(--green)}
+.save-album{margin-top:12px;text-align:left;white-space:normal;max-width:100%;line-height:1.25}
+.save-album svg,.collection-button svg{flex-shrink:0}
+.save-album[aria-pressed=true]{background:#e1e9df;border-color:#9ba99b;color:var(--deep)}
+.storage-warning{color:var(--orange)!important;font-size:12px!important;overflow-wrap:anywhere}
+.saved-card{min-width:0}.saved-card .album-card{width:100%}.remove-saved{font-size:12px;margin-top:2px;color:var(--muted)}.collection-more{margin-top:20px}.collection-empty{margin-top:18px}.collection-empty h3{margin-top:8px}
+@media(max-width:850px){.header-inner{gap:17px}.header-actions{gap:6px}.collection-label{display:none}}
+@media(max-width:560px){.header-inner{gap:6px}.collection-button{padding:8px;min-height:39px}.collection-count{font-size:10px}.save-album{font-size:12px}.header-actions{gap:5px}}
+@media(max-width:380px){.surprise-label{display:none}.surprise-button{min-width:39px}.header-inner .brand{font-size:26px}}
+.filter-preview{border-top:1px solid var(--hair);margin-top:5px;padding:11px 20px 2px;font-size:13px;font-weight:700;color:var(--green)}
+@media(max-width:560px){.filter-options .option em{display:inline;font-size:11px}.filter-preview{padding-inline:14px}}
