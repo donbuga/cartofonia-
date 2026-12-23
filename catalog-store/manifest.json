@@ -67,7 +67,8 @@
     "00fc05b6-4a0d-4e0e-be4c-2cd4b94ce1e9",
     "1abef808-4cb7-4d0c-8380-a73c005988e8",
     "00e2214b-be10-4090-959d-a087e2a0b6c7",
-    "016f532b-4fbd-496a-9098-b87a6f1fc989"
+    "016f532b-4fbd-496a-9098-b87a6f1fc989",
+    "0070f6cc-3570-47e9-9811-2644f5d2900f"
   ],
   "albumOrder": [
     "c9984482-c5a9-315e-8a79-c429cefe363e",
@@ -319,12 +320,13 @@
     "55bfda75-5dcb-3168-a79c-8f15fca41dfe",
     "f26759fc-6b5a-36f4-ac83-da551c7aeca7",
     "199c9c3e-5d83-32c7-a8f4-c82ffab0acd1",
-    "4e975a55-3a90-3a34-b767-b4ddb8e93829"
+    "4e975a55-3a90-3a34-b767-b4ddb8e93829",
+    "dcf337f4-59fd-4494-89eb-2910edab72fa"
   ],
   "files": {
     "artists/0.ndjson": {
-      "sha256": "05da09dc44b67c744aacc9aa37a0eb759084fd153ef58a032a034960a44a105f",
-      "bytes": 3220
+      "sha256": "d3f068bbab500f2cc6d1939fc4e72aa0107da12d3e7a36647f696993ddf2c719",
+      "bytes": 3889
     },
     "artists/1.ndjson": {
       "sha256": "e86ab40797cd4f214068995266728bd5d4f762465c3274771a7f9f6caef157fa",
@@ -399,8 +401,8 @@
       "bytes": 21845
     },
     "albums/3.ndjson": {
-      "sha256": "273f45c817a018f1632773e69541d91741d1f17b8955ff5b34eb75e95fc4b745",
-      "bytes": 51390
+      "sha256": "1451b422c6bcd1f6857a4887f477c3a09b390fe9a43c1ab93175210700a0f37c",
+      "bytes": 52491
     },
     "albums/4.ndjson": {
       "sha256": "e25f31e4ed4ea45c29dc570b5c6fc1a08eb8c334bd9ddf4762ae6f085b640305",
@@ -439,8 +441,8 @@
       "bytes": 28181
     },
     "albums/d.ndjson": {
-      "sha256": "883dd2c47e59732480eb788e5d0103bf3fc805711817f979a69961f3f7fc00b8",
-      "bytes": 23656
+      "sha256": "c3dd09c6c355429bf28d9c60cb0a69f2b8c60a6f9b6dfafb04ca0d14568eff2b",
+      "bytes": 25925
     },
     "albums/e.ndjson": {
       "sha256": "b303a0d3f44f0392a00db4c239a1de14be7232c9766c85862f0bd1147a4a53dc",
@@ -455,17 +457,17 @@
       "bytes": 27034
     },
     "queue.json": {
-      "sha256": "90324e9991d1600b871a901310947858f4967bc6c14b5f794937458b2bf4d2d5",
-      "bytes": 118163
+      "sha256": "29e9bbe1c31a19e3867a518d13a48a372507134c41c768bff7d19bfd61377c74",
+      "bytes": 119498
     }
   },
   "coverage": {
-    "artists": 61,
-    "albums": 250,
+    "artists": 62,
+    "albums": 251,
     "countries": 15,
-    "albumCountry": 241,
-    "tracklists": 189,
-    "tracks": 2155
+    "albumCountry": 242,
+    "tracklists": 191,
+    "tracks": 2173
   },
   "provenance": {
     "kind": "verified-pages-artifact",
@@ -477,5 +479,5 @@
     "coversSha256": "4220337210f489abb122d1c0b72d79767e638abed98a58938f31c9f384a5f7cb",
     "publishedAt": "2026-12-21T15:53:17Z"
   },
-  "snapshotId": "9c607d5e46b3ee399aa2a290bdacc941aa6fbeb54e27125f1a694999cac344c1"
+  "snapshotId": "43c9f5b8ba6feab5ecea8a37d4f5e5312f710ba25b5c4b4f9219fa771c925895"
 }
