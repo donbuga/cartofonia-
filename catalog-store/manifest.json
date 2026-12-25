@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "meta": {
     "schemaVersion": 1,
-    "date": "2026-12-24",
+    "date": "2026-12-25",
     "kind": "poc-v0.2-real-capture-and-editorial-verification",
     "licenseNote": "Datos principales MusicBrainz CC0; géneros/etiquetas suplementarias CC BY-NC-SA 3.0. Enlaces y hechos de otras fuentes identificados; no imágenes, audio ni letras. Wikidata datos estructurados CC0; las referencias editoriales se enlazan, sin copiar textos ni letras."
   },
@@ -325,7 +325,12 @@
     "dcf337f4-59fd-4494-89eb-2910edab72fa",
     "ab740abe-4543-428a-b090-7f1e6062f078",
     "90a868f9-4305-4355-b75d-e79b5242f843",
-    "4ade46e0-cd23-334c-a35e-2a791e27819b"
+    "4ade46e0-cd23-334c-a35e-2a791e27819b",
+    "afeb4c5f-637b-3d5a-8c37-e55a8bfb5dc1",
+    "3b9cbceb-3d53-32b8-8eb7-1948fbcd2a60",
+    "229fa3d0-9bb6-3ddc-9155-f99c8e831abc",
+    "37d46571-f5fb-3865-a427-a8289b090337",
+    "4a320ea1-b8a5-35a3-ab10-9ce7cd877f7a"
   ],
   "files": {
     "artists/0.ndjson": {
@@ -401,16 +406,16 @@
       "bytes": 41144
     },
     "albums/2.ndjson": {
-      "sha256": "b3133fbee380afb5bfe6c88ccab2531e023e1ac8839acc5fd0bf13931b5e0cea",
-      "bytes": 21845
+      "sha256": "7c8f1e930a375057166d35d6db54f69a869e860f5b8abaabb3658b7370cbbee3",
+      "bytes": 25960
     },
     "albums/3.ndjson": {
-      "sha256": "1451b422c6bcd1f6857a4887f477c3a09b390fe9a43c1ab93175210700a0f37c",
-      "bytes": 52491
+      "sha256": "ac8120002ae463a29d0464decffa177781eea6800037ea7400a0afe5161a3eb8",
+      "bytes": 59138
     },
     "albums/4.ndjson": {
-      "sha256": "b1cc346706b521bf520d04ef7d209f819b50f96a1f9dccc5c2f63830761c3670",
-      "bytes": 43384
+      "sha256": "4f2b7c596ebe3aba30ef664990e84de6df4d7c20f1a798429977d6a96c7bc7d8",
+      "bytes": 46215
     },
     "albums/5.ndjson": {
       "sha256": "ffdf3f66dcd98a74d5b5a3aa6a0f64ea3022a1915ce4033f8cbe56ff9089cc68",
@@ -433,20 +438,20 @@
       "bytes": 45880
     },
     "albums/a.ndjson": {
-      "sha256": "1bd59c69bb7b26a796ea4330413ff4e3166b9f1256ca874f3d569ec983310f24",
-      "bytes": 27632
+      "sha256": "b55621d14dd039d7d139e98b499f1f6a3f2bd438882d3cc52cf08ff7d767a51b",
+      "bytes": 30663
     },
     "albums/b.ndjson": {
       "sha256": "d2907427209b0343e464b33923cbbbfa3d6d5616990554f0af90f77eceee3ca6",
       "bytes": 43192
     },
     "albums/c.ndjson": {
-      "sha256": "059d99bf2c8c450214a30538a5b7a918da16406856854a99792f55d30fdb625e",
-      "bytes": 28181
+      "sha256": "da635cb35eb521ee187bec21b27650e7d60bd39fd9c52ce05ecee47e567e8e3b",
+      "bytes": 29507
     },
     "albums/d.ndjson": {
-      "sha256": "c3dd09c6c355429bf28d9c60cb0a69f2b8c60a6f9b6dfafb04ca0d14568eff2b",
-      "bytes": 25925
+      "sha256": "3bb5ef0a7475d1f1a7da60de8aeffffa76f4c60fa834ce5cc26d1a1a2f67b4e0",
+      "bytes": 27834
     },
     "albums/e.ndjson": {
       "sha256": "b303a0d3f44f0392a00db4c239a1de14be7232c9766c85862f0bd1147a4a53dc",
@@ -457,21 +462,21 @@
       "bytes": 33631
     },
     "covers.json": {
-      "sha256": "eec0365ba5b3bba51eb241bb146b40b3c02f7b1bb0f6fe9fba6e48c1a12b8f04",
-      "bytes": 27282
+      "sha256": "08060ff078c06ca685e3281641e196d1157a62bb24b5233d7b06ac69b6ada9ff",
+      "bytes": 27778
     },
     "queue.json": {
-      "sha256": "990d31dbd201ce22ef4913a0ab26cf27932e1a47acd153cbfab3b570ad7ef21d",
-      "bytes": 121171
+      "sha256": "1e9e4e16cb71365672e5b6d0bc96204223bc96fd76b33de083eafebba28e0908",
+      "bytes": 122111
     }
   },
   "coverage": {
     "artists": 63,
-    "albums": 254,
+    "albums": 259,
     "countries": 15,
-    "albumCountry": 245,
-    "tracklists": 197,
-    "tracks": 2249
+    "albumCountry": 250,
+    "tracklists": 205,
+    "tracks": 2344
   },
   "provenance": {
     "kind": "verified-pages-artifact",
@@ -483,5 +488,5 @@
     "coversSha256": "4220337210f489abb122d1c0b72d79767e638abed98a58938f31c9f384a5f7cb",
     "publishedAt": "2026-12-21T15:53:17Z"
   },
-  "snapshotId": "a18209d03decb821c1bfb2c80e8ffe13787c32035b60624c6345c626079f0bf3"
+  "snapshotId": "7bcd40d9a4ff49a399edb9467c0ce9640fca29daefeaaad9ba3052b95402bf3d"
 }
