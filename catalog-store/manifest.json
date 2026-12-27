@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "meta": {
     "schemaVersion": 1,
-    "date": "2026-12-26",
+    "date": "2026-12-27",
     "kind": "poc-v0.2-real-capture-and-editorial-verification",
     "licenseNote": "Datos principales MusicBrainz CC0; géneros/etiquetas suplementarias CC BY-NC-SA 3.0. Enlaces y hechos de otras fuentes identificados; no imágenes, audio ni letras. Wikidata datos estructurados CC0; las referencias editoriales se enlazan, sin copiar textos ni letras."
   },
@@ -333,7 +333,8 @@
     "37d46571-f5fb-3865-a427-a8289b090337",
     "4a320ea1-b8a5-35a3-ab10-9ce7cd877f7a",
     "9817ba09-617b-4a0a-a35e-d0e42ef04aa7",
-    "b86c88a0-f56f-463f-b256-abd4b10ba1cd"
+    "b86c88a0-f56f-463f-b256-abd4b10ba1cd",
+    "78326f75-c27f-49b4-9a51-d08dc94d55ab"
   ],
   "files": {
     "artists/0.ndjson": {
@@ -429,8 +430,8 @@
       "bytes": 41454
     },
     "albums/7.ndjson": {
-      "sha256": "92e8099b2054935649be8b94c9c733ac4bd17e788dd701d9ebaf39428f6f492f",
-      "bytes": 36414
+      "sha256": "2c21c545c3342bbdc28c43a9225cff4512272f2fc3470dcd360651bc3b6a1788",
+      "bytes": 39432
     },
     "albums/8.ndjson": {
       "sha256": "ec7db546acd024c8815f2b1e4f26f58798a72098623198c8e37896a1a5395fbe",
@@ -469,17 +470,17 @@
       "bytes": 27902
     },
     "queue.json": {
-      "sha256": "8ace0b4868273f9e88511657acda440b9177546e8dc927b78976c6a50af4a88b",
-      "bytes": 139626
+      "sha256": "b3150d35ce47f99257955d1ca6a4472d81a71e32b9171cba8e3b56224be92dad",
+      "bytes": 140044
     }
   },
   "coverage": {
     "artists": 64,
-    "albums": 261,
+    "albums": 262,
     "countries": 15,
-    "albumCountry": 252,
-    "tracklists": 210,
-    "tracks": 2402
+    "albumCountry": 253,
+    "tracklists": 211,
+    "tracks": 2420
   },
   "provenance": {
     "kind": "verified-pages-artifact",
@@ -491,5 +492,5 @@
     "coversSha256": "4220337210f489abb122d1c0b72d79767e638abed98a58938f31c9f384a5f7cb",
     "publishedAt": "2026-12-21T15:53:17Z"
   },
-  "snapshotId": "961654f0dbd00ce470480faeba133dce658d15e333af822fe7ea46a8a6d000f9"
+  "snapshotId": "11dda8ed2476b1ff3752b642a6d5c56fcbb080165739158ac2e64f630fb909a1"
 }
