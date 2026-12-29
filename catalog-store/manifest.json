@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "meta": {
     "schemaVersion": 1,
-    "date": "2026-12-28",
+    "date": "2026-12-29",
     "kind": "poc-v0.2-real-capture-and-editorial-verification",
     "licenseNote": "Datos principales MusicBrainz CC0; géneros/etiquetas suplementarias CC BY-NC-SA 3.0. Enlaces y hechos de otras fuentes identificados; no imágenes, audio ni letras. Wikidata datos estructurados CC0; las referencias editoriales se enlazan, sin copiar textos ni letras."
   },
@@ -444,8 +444,8 @@
       "bytes": 45742
     },
     "albums/7.ndjson": {
-      "sha256": "60d2215971d66ce2d166dcd6436093484062a75c09b3f95529d873bfc78fc722",
-      "bytes": 48797
+      "sha256": "d1b00f05733eab9b6d32b83b337d24205f18b1070e1531c4092bd15e06b6779d",
+      "bytes": 50781
     },
     "albums/8.ndjson": {
       "sha256": "ec7db546acd024c8815f2b1e4f26f58798a72098623198c8e37896a1a5395fbe",
@@ -484,8 +484,8 @@
       "bytes": 29266
     },
     "queue.json": {
-      "sha256": "7635816ded880ad302a9768ece2ed2775bb762b9f8d89fbcdb4d78a4a21c59c4",
-      "bytes": 142958
+      "sha256": "1edbe777ee98044f582ad492c044dd5bcc8c7c88202454cf7e47193f06b3311d",
+      "bytes": 144957
     }
   },
   "coverage": {
@@ -493,8 +493,8 @@
     "albums": 276,
     "countries": 15,
     "albumCountry": 267,
-    "tracklists": 230,
-    "tracks": 2614
+    "tracklists": 231,
+    "tracks": 2630
   },
   "provenance": {
     "kind": "verified-pages-artifact",
@@ -506,5 +506,5 @@
     "coversSha256": "4220337210f489abb122d1c0b72d79767e638abed98a58938f31c9f384a5f7cb",
     "publishedAt": "2026-12-21T15:53:17Z"
   },
-  "snapshotId": "f25c0e2a95c2fcc3da2b5af3da713caa558552132617d01137ef0295fa2a3e5e"
+  "snapshotId": "7e034ad4a480a8c926585b96e9b8dbdedca2eecf48aafc7918216c885f53da44"
 }
