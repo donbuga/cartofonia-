@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "meta": {
     "schemaVersion": 1,
-    "date": "2027-01-01",
+    "date": "2027-01-02",
     "kind": "poc-v0.2-real-capture-and-editorial-verification",
     "licenseNote": "Datos principales MusicBrainz CC0; géneros/etiquetas suplementarias CC BY-NC-SA 3.0. Enlaces y hechos de otras fuentes identificados; no imágenes, audio ni letras. Wikidata datos estructurados CC0; las referencias editoriales se enlazan, sin copiar textos ni letras."
   },
@@ -74,7 +74,8 @@
     "009fc0b0-a7ec-48db-bda7-e1a4d18b108b",
     "001d220c-6319-40ad-b6a4-cce9b85a0cf4",
     "00cf472e-7868-4343-ad2c-92dd13261d43",
-    "00c29775-c996-4328-90f5-301cc88925d3"
+    "00c29775-c996-4328-90f5-301cc88925d3",
+    "014aa6e8-bf90-4aca-97a1-ae46b9ddede4"
   ],
   "albumOrder": [
     "c9984482-c5a9-315e-8a79-c429cefe363e",
@@ -373,12 +374,14 @@
     "a6576988-3bf3-3ead-a269-53dc1a799f82",
     "1421a8ee-6706-3152-8fe5-05cab605e75d",
     "284e798d-8a03-378f-a950-2b122da0b4a8",
-    "331ae30f-91a6-3be9-89c2-16c8f4e1a15b"
+    "331ae30f-91a6-3be9-89c2-16c8f4e1a15b",
+    "6ce927ea-f79f-46e3-b3c5-aac6c0ec2d60",
+    "6344dc3f-7fe9-30cf-b0f2-6aa2b2b4c8a0"
   ],
   "files": {
     "artists/0.ndjson": {
-      "sha256": "bc4851444f00c94e3e89609673ec351fb395f81982e99400ae1d4e0675c253a7",
-      "bytes": 7862
+      "sha256": "05540c0c79ae6b4c8d8f9e4ac6887797dc70994a3ad7f83dff557ec0a1e0e3d3",
+      "bytes": 8605
     },
     "artists/1.ndjson": {
       "sha256": "e86ab40797cd4f214068995266728bd5d4f762465c3274771a7f9f6caef157fa",
@@ -465,8 +468,8 @@
       "bytes": 27394
     },
     "albums/6.ndjson": {
-      "sha256": "972013a588fb97c8dbb1ff81577ea622530c2dcc086ecf6d0740b64b5c14d150",
-      "bytes": 45742
+      "sha256": "8034513caa141306557555a550700261a7fe1d44a015886006971337e720f051",
+      "bytes": 50318
     },
     "albums/7.ndjson": {
       "sha256": "42192a87425eb73d29a4af1aa80ae5858e264cf06eb780f90a8e98c9e07ba3cf",
@@ -481,12 +484,12 @@
       "bytes": 55840
     },
     "albums/a.ndjson": {
-      "sha256": "2191212cbe1cde177b7847058d3380af27af32e3f8a805570e3055452b72b006",
-      "bytes": 36663
+      "sha256": "03cc34424f394fb6cf32d22e3ea2c70cc6b53c0be5b79f4b58c12f317ffc2d09",
+      "bytes": 37756
     },
     "albums/b.ndjson": {
-      "sha256": "42211c58e825f307c4e87b991b2edaf1abc3ad437c1c4b62fd5ff7d8c7186205",
-      "bytes": 54348
+      "sha256": "eb350e5573a70c0a768d3b395611f65a575086bfaab74e1a0cfc370f736385ee",
+      "bytes": 59382
     },
     "albums/c.ndjson": {
       "sha256": "5d0fe2c26cc545066ecc8f63a5769e2674c485a9585601ecb913dec9a4b44211",
@@ -505,21 +508,21 @@
       "bytes": 38067
     },
     "covers.json": {
-      "sha256": "6a197292c7e00ad4be283c653077ba418aa26af0e9ef27fc7de8cf98175036ce",
-      "bytes": 31126
+      "sha256": "a599d7858d1992db93136cda5676d61a81b3a506783adcc3a93921e9a5b6be66",
+      "bytes": 31374
     },
     "queue.json": {
-      "sha256": "b0bd4a144ced8bdf195c8065e3237324461c07155bffcae92acc9eed2d45cd01",
-      "bytes": 150958
+      "sha256": "1c922b8f853d098d1ccb1c93a3588243633bdb4cb74e0ba0174b421d36c03d94",
+      "bytes": 158342
     }
   },
   "coverage": {
-    "artists": 68,
-    "albums": 297,
+    "artists": 69,
+    "albums": 299,
     "countries": 16,
-    "albumCountry": 288,
-    "tracklists": 255,
-    "tracks": 2926
+    "albumCountry": 290,
+    "tracklists": 261,
+    "tracks": 2992
   },
   "provenance": {
     "kind": "verified-pages-artifact",
@@ -531,5 +534,5 @@
     "coversSha256": "4220337210f489abb122d1c0b72d79767e638abed98a58938f31c9f384a5f7cb",
     "publishedAt": "2026-12-21T15:53:17Z"
   },
-  "snapshotId": "0d9b32b47d12c31d8fd1ebca9c200c65d88c91d2c733c364b120b010d60873eb"
+  "snapshotId": "067ce944af26971904f4a9b51d202aaac448d242e5692c9d069a4c5babace7b0"
 }
